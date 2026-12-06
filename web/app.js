@@ -3706,7 +3706,9 @@
       var nw = o.ws.length;
       for (var j = 0; j < nw; j++) {
         var wcls = 'w' + (S.sel && S.sel.p === p && S.sel.a === a[1] && S.sel.i === j ? ' wsel' : '') + (o.ws[j].indexOf('\u06E9') >= 0 ? ' saj' : '');
-        var wspan = '<span class="' + wcls + '" data-a="' + a[1] + '" data-i="' + j + '">' + esc(o.ws[j]) + '</span>';
+        var wtxt = esc(o.ws[j]);
+        if (wtxt.indexOf('\u06E9') >= 0) wtxt = wtxt.replace('\u06E9', '').replace(/\s+$/, '') + '<span class="sjd" aria-label="سجدة">۩ سجدة</span>';
+        var wspan = '<span class="' + wcls + '" data-a="' + a[1] + '" data-i="' + j + '">' + wtxt + '</span>';
         if (j === nw - 1) h += '<span class="tail">' + wspan + '<span class="an" data-a="' + a[1] + '" data-i="-1">' + ar(a[1]) + '</span></span>';
         else h += wspan + ' ';
       }
