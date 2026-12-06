@@ -207,7 +207,10 @@
     } catch (e) { return ''; }
   }
   function dgWrap(t){ return String(t).replace(/([\u0660-\u0669])/g,'<span class="dg">$1</span>'); }
-  function heroT(t){ var m=String(t).split(' '); return '<span class="hap">'+(m[1]||'')+'</span> '+dgWrap(m[0]); }
+  /* the big prayer time is ONE text run on purpose: wrapping each digit in its own
+     inline-block span made the order depend on markup instead of on the bidi
+     algorithm, and this is the number he looks at every time he opens the app. */
+  function heroT(t){ var m=String(t).split(' '); return '<span class="hap">'+(m[1]||'')+'</span> '+m[0]; }
   function hijri() {
     try { return ar(new Date().toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' })); }
     catch (e) { return ''; }
