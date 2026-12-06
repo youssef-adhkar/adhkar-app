@@ -1954,10 +1954,11 @@
       '<div class="tp"><div class="n">السحور ينتهي</div><div class="t">' + fmtTime(t.fajr) + '</div></div>' +
       '<div class="tp now"><div class="n">الإفطار</div><div class="t">' + fmtTime(t.maghrib) + '</div></div>' +
       '<div class="tp"><div class="n">العشاء</div><div class="t">' + fmtTime(t.isha) + '</div></div></div>' +
+      '<div class="muted ram-note">هذه مواقيت اليوم كما هي الآن؛ وفي رمضان تُحسب أوقات السحور والإفطار لكل يوم.</div>' +
       '<div class="muted" style="margin-bottom:8px">عدد الختمات في رمضان</div>' + seg +
       '<div class="ram-box"><div class="ram-lbl">الورد اليومي</div><div class="ram-num">' + ar(perDay) + '</div><div class="ram-lbl">صفحة في اليوم لـ ' + ar(k) + ' ختمة</div></div>' +
       '<div class="bar"><span style="width:' + (pct * 100).toFixed(1) + '%"></span></div>' +
-      '<div class="muted" style="margin-top:8px">تم ' + ar(done) + ' من ' + ar(total) + ' صفحة</div>' +
+      '<div class="ram-cnt">تم ' + ar(done) + ' من ' + ar(total) + ' صفحة</div>' +
       '<button class="btn btn-primary" style="margin-top:12px" onclick="App.ramadanDone(' + perDay + ')">تم قراءة ورد اليوم</button>' +
       '<button class="btn btn-ghost" style="margin-top:8px" onclick="App.ramadanReset()">تصفير الختمة</button></div>' +
       '<div class="card"><div class="card-head"><h2>التراويح والقيام</h2></div>' +
