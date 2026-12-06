@@ -364,3 +364,49 @@ html[dir="rtl"] #nav::after, #nav::after{ left:var(--nl,0px); right:auto; width:
 [data-theme="night"] #viewer .mtext .qloz,[data-theme="amoled"] #viewer .mtext .qloz{
   background:linear-gradient(135deg,#d8b96a,#a07c28); box-shadow:0 0 0 1.5px rgba(12,24,19,.92);
 }
+
+/* ===== ornamental depth: furniture only, zero layout impact =====
+   Everything here is background, box-shadow or absolutely positioned pseudo
+   elements, so no box changes size and the fitted type size cannot move.
+   test/mushaf-fit.js guards that. */
+#viewer .mtext .mframe::before{
+  content:''; position:absolute; inset:5px; pointer-events:none;
+  border:1px solid rgba(160,124,40,.22); border-radius:2px;
+}
+#viewer .mtext .mframe::after{
+  content:''; position:absolute; inset:9px; pointer-events:none;
+  border:1px dashed rgba(160,124,40,.14); border-radius:1px;
+}
+#viewer .mtext .mph{
+  background:linear-gradient(180deg, rgba(216,182,99,.14), rgba(216,182,99,0) 92%);
+  box-shadow:inset 0 -1px 0 rgba(160,124,40,.28), inset 0 -3px 0 -2px rgba(216,182,99,.22);
+  border-bottom-color:transparent !important;
+}
+#viewer .mtext .mph::after{
+  content:''; position:absolute; left:50%; transform:translateX(-50%) rotate(45deg);
+  width:5px; height:5px; background:rgba(160,124,40,.55); border-radius:1px;
+  margin-top:30px;
+}
+#viewer .mtext .sbanner{
+  box-shadow:inset 0 1px 0 rgba(160,124,40,.34), inset 0 -1px 0 rgba(160,124,40,.34),
+             0 0 0 1px rgba(216,182,99,.10);
+  border-top-color:transparent !important; border-bottom-color:transparent !important;
+}
+#viewer .mtext .mpn .med{
+  box-shadow:inset 0 0 0 2.5px rgba(251,243,221,1), inset 0 0 0 3.5px rgba(160,124,40,.34),
+             inset 0 0 0 6px rgba(216,182,99,.16), 0 0 0 1px rgba(160,124,40,.18);
+}
+[data-theme="night"] #viewer .mtext .mframe::before,[data-theme="amoled"] #viewer .mtext .mframe::before{ border-color:rgba(201,162,74,.20); }
+[data-theme="night"] #viewer .mtext .mframe::after,[data-theme="amoled"] #viewer .mtext .mframe::after{ border-color:rgba(201,162,74,.12); }
+[data-theme="night"] #viewer .mtext .mph,[data-theme="amoled"] #viewer .mtext .mph{
+  background:linear-gradient(180deg, rgba(201,162,74,.12), rgba(201,162,74,0) 92%);
+  box-shadow:inset 0 -1px 0 rgba(201,162,74,.24), inset 0 -3px 0 -2px rgba(201,162,74,.16);
+}
+[data-theme="night"] #viewer .mtext .mph::after,[data-theme="amoled"] #viewer .mtext .mph::after{ background:rgba(201,162,74,.5); }
+[data-theme="night"] #viewer .mtext .sbanner,[data-theme="amoled"] #viewer .mtext .sbanner{
+  box-shadow:inset 0 1px 0 rgba(201,162,74,.28), inset 0 -1px 0 rgba(201,162,74,.28), 0 0 0 1px rgba(201,162,74,.10);
+}
+[data-theme="night"] #viewer .mtext .mpn .med,[data-theme="amoled"] #viewer .mtext .mpn .med{
+  box-shadow:inset 0 0 0 2.5px rgba(12,24,19,1), inset 0 0 0 3.5px rgba(201,162,74,.30),
+             inset 0 0 0 6px rgba(201,162,74,.14), 0 0 0 1px rgba(201,162,74,.14);
+}
