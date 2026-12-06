@@ -4221,7 +4221,7 @@
       for (var i = 0; i < arr.length; i++) {
         var x = arr[i];
         if (!started) { if (pg === p && x[1] === a) started = true; else continue; }
-        list.push({ url: EA + r.ea + '/' + pad3(x[0]) + pad3(x[1]) + '.mp3', p: pg, a: x[1], label: surahName(x[0]) + ' · آية ' + ar(x[1]) });
+        list.push({ url: ayUrl(r, x[0], x[1]), s: x[0], p: pg, a: x[1], label: surahName(x[0]) + ' · آية ' + ar(x[1]) });
       }
       if (!wholePage && q === 0) { /* keep flowing into next pages too */ }
       pg++; if (pg > 604) break;
@@ -4236,7 +4236,7 @@
       store('reciter', 'minshawi'); r = curRec();
     }
     var list = [];
-    for (var s = n; s <= Math.min(114, n + 2); s++) list.push({ url: offUrl(r, s), label: 'سورة ' + surahName(s) });
+    for (var s = n; s <= Math.min(114, n + 2); s++) list.push({ url: offUrl(r, s), s: s, label: 'سورة ' + surahName(s) });
     AUD.list = list; AUD.mode = 'surah';
     audStart(0);
   }
@@ -4296,7 +4296,7 @@
       sr += '<button class="chip" onclick="App.audSurah(' + SURAHS[j].n + ')">' + ar(SURAHS[j].n) + '. ' + esc(SURAHS[j].name) + '</button>';
     }
     var h = '<div class="card"><div class="card-head"><h2>القرّاء</h2><span class="chip-count">' + ar(RECS.length) + '</span></div>' +
-      '<div class="muted" style="margin-bottom:10px">الصوت يُبثّ من الإنترنت ولا يُخزَّن في التطبيق. اختر القارئ ثم اضغط «استمع» على أي آية في المصحف، أو اختر سورة من الأسفل.</div>' +
+      '<div class="muted" style="margin-bottom:10px">التلاوة تنزل على جهازك وتشتغل بعدها من غير إنترنت. اختر القارئ، وحدّد من شاشة الاستماع تنزّل الآية أو الصفحة أو السورة كاملة.</div>' +
       '<input class="qin" id="recq" placeholder="دوّر على قارئ" oninput="App.recQ(this.value)" value="' + esc(AUQ) + '" style="margin-bottom:10px">' +
       '<div class="recs">' + (rows || '<div class="empty"><div class="e-i">⌕</div><div class="e-t">لا يوجد قارئ بهذا الاسم</div><div class="e-s">جرّب جزءًا من الاسم، مثل «الحصري» أو «السديس».</div><button class="btn btn-ghost" onclick="App.recQ(\'\')">امسح البحث</button></div>') + '</div></div>' +
       '<div class="card"><div class="card-head"><h2>سور كاملة</h2><span class="chip-count">' + esc(recById(cur).n) + '</span></div><div class="chips">' + sr + '</div></div>' +
@@ -4851,6 +4851,126 @@
     toast('بدأ التحميل'); dlWatch();
   };
   V13API.dlDel = function (s) { var r = curRec(), n = native(); if (n && n.dlDelete) { n.dlDelete(offName(r, s)); } renderAudio(); };
+
+  /* ================= v20.9: التلاوة تبقى على الجهاز =================
+     قبل كده كان اللي بيتخزّن هو السورة كاملة وبس. الآية كانت بتتبث من الإنترنت
+     كل ما يغيّر قارئ أو يرجع لنفس الصفحة. دلوقتي آية آية كمان بتتخزّن، والاختيار
+     بيتسأل مرة واحدة ويتذكر. الحجم تقديري من معدل بت الحزمة، ومحسوب على ٣٠ ثانية
+     للآية — الرقم للتنظيم مش للفاتورة. */
+  var DL_CAP = 260 * 1024 * 1024;
+  var DL_SEEN = {};
+  function dlKbps(r) { var m = /(\d+)kbps/i.exec((r && r.ea) || ''); return m ? parseInt(m[1], 10) : 128; }
+  function dlAyahBytes(r) { return Math.round(dlKbps(r) * 1000 / 8 * 30); }
+  function ayName(r, s, a) { return r.id + '_a_' + pad3(s) + pad3(a) + '.mp3'; }
+  function ayRemote(r, s, a) { return EA + r.ea + '/' + pad3(s) + pad3(a) + '.mp3'; }
+  function ayLocal(r, s, a) {
+    var n = native();
+    if (!n || !n.dlHas || !r.ea) return '';
+    try { return n.dlHas(ayName(r, s, a)) || ''; } catch (e) { return ''; }
+  }
+  function ayUrl(r, s, a) { var p = ayLocal(r, s, a); return p ? 'file://' + p : ayRemote(r, s, a); }
+  function dlLedger() { var l = loadJSON('ayDl', []); return (l && l.length !== undefined) ? l : []; }
+  function dlKey(r, s, a) { return r.id + '|' + s + '|' + a; }
+  function dlAdd(k) { var l = dlLedger(); if (l.indexOf(k) < 0) { l.push(k); if (l.length > 6000) l = l.slice(l.length - 6000); store('ayDl', JSON.stringify(l)); } }
+  function dlTotal() { var l = dlLedger(), t = 0, i, p; for (i = 0; i < l.length; i++) { p = String(l[i]).split('|'); t += dlAyahBytes(recById(p[0])); } return t; }
+  function dlMb(n) { return Math.round(n / 1048576); }
+  function dlPrefName(v) {
+    return v === 'ayah' ? 'هذه الآية فقط' : v === 'page' ? 'الصفحة كلها' : v === 'surah' ? 'السورة كاملة' : 'من غير تنزيل';
+  }
+  /* الملفات اللي التحميل بتاعها فشل بتتشال من الدفتر بدل ما تتعدّ محمّلة */
+  function dlPrune(limit) {
+    var n = native(); if (!n || !n.dlHas) return;
+    var l = dlLedger(), keep = [], i, p, r, k = 0;
+    for (i = 0; i < l.length; i++) {
+      p = String(l[i]).split('|');
+      if (k++ < (limit || 60)) {
+        r = recById(p[0]);
+        if (!ayLocal(r, parseInt(p[1], 10), parseInt(p[2], 10))) continue;
+      }
+      keep.push(l[i]);
+    }
+    if (keep.length !== l.length) store('ayDl', JSON.stringify(keep));
+  }
+  function dlNeed(s, a, p, scope) {
+    var out = [], i, arr, recs;
+    if (scope === 'ayah') { out.push([s, a]); return out; }
+    if (scope === 'page') { arr = pageAyahs(p); for (i = 0; i < arr.length; i++) out.push([arr[i][0], arr[i][1]]); return out; }
+    recs = ayIdx().by[s] || [];
+    for (i = 0; i < recs.length; i++) out.push([s, recs[i].a]);
+    return out;
+  }
+  function dlOneAyah(r, s, a) {
+    var n = native();
+    if (!n || !n.dlStart || !r.ea) return 0;
+    if (ayLocal(r, s, a)) { dlAdd(dlKey(r, s, a)); return 1; }
+    try { n.dlStart(ayRemote(r, s, a), ayName(r, s, a)); dlAdd(dlKey(r, s, a)); return 1; } catch (e) { return 0; }
+  }
+  function dlScope(s, a, p, scope, quiet) {
+    var n = native(), r = curRec();
+    if (!n || !n.dlStart) { if (!quiet) toast('التنزيل يعمل داخل تطبيق أندرويد فقط'); return 0; }
+    if (!r.ea) { if (!quiet) toast(r.n + ' متاح بالسورة كاملة فقط، فالتنزيل آية آية مش ممكن معاه'); return 0; }
+    if (scope === 'surah' && r.mq) {
+      if (!offPath(r, s)) { try { n.dlStart(r.mq + pad3(s) + '.mp3', offName(r, s)); } catch (e) {} }
+      if (!quiet) toast('بنزّل سورة ' + surahName(s) + ' على الجهاز');
+      return 1;
+    }
+    var need = dlNeed(s, a, p, scope);
+    if (!need.length) { if (!quiet) toast('مفيش آيات هنا'); return 0; }
+    if (dlTotal() + need.length * dlAyahBytes(r) > DL_CAP) {
+      if (!quiet) toast('مساحة التنزيل امتلأت. امسح صوت محمّل من الإعدادات، أو اختر السورة بس.');
+      return 0;
+    }
+    var k = 0;
+    for (var i = 0; i < need.length; i++) k += dlOneAyah(r, need[i][0], need[i][1]);
+    if (!quiet) toast('بنزّل ' + ar(k) + ' آية على الجهاز');
+    return k;
+  }
+  /* التنزيل التلقائي بيتبع الاختيار المحفوظ، وبيمشي مرة واحدة لكل سورة في الجلسة */
+  function dlAuto(it) {
+    var pref = load('dlPref', '');
+    if (!pref || pref === 'off' || !it || !it.s) return;
+    var r = curRec(), seen = r.id + '_' + it.s + '_' + pref;
+    if (DL_SEEN[seen]) return;
+    if (pref === 'ayah') { if (it.a && ayLocal(r, it.s, it.a)) return; }
+    if (pref === 'page') { if (it.p && it.a && ayLocal(r, it.s, it.a)) return; }
+    DL_SEEN[seen] = 1;
+    dlScope(it.s, it.a, it.p, pref, true);
+  }
+  var _audStartDl = audStart;
+  audStart = function (i) {
+    _audStartDl(i);
+    try { if (AUD.mode === 'ayah') dlAuto(AUD.list[i]); } catch (e) {}
+  };
+  V13API.lsDl = function (scope) {
+    store('dlPref', scope);
+    if (scope !== 'off') dlScope(LS.s, LS.a, LS.p, scope, false);
+    else toast('هنسمع من الإنترنت من غير تنزيل');
+    lsPaint();
+  };
+  V13API.dlForget = function () { store('dlPref', ''); DL_SEEN = {}; toast('اختار من جديد المرة الجاية'); lsPaint(); renderAudio(); };
+  V13API.dlChange = function () { store('dlPref', ''); DL_SEEN = {}; toast('هنسألك تاني أول ما تشغّل تلاوة'); renderAudio(); };
+  V13API.dlClear = function () {
+    var n = native();
+    if (!n || !n.dlDelete) { toast('الحذف يعمل داخل تطبيق أندرويد فقط'); return; }
+    var l = dlLedger(), i, p, r = curRec();
+    for (i = 0; i < l.length; i++) {
+      p = String(l[i]).split('|');
+      try { n.dlDelete(ayName(recById(p[0]), parseInt(p[1], 10), parseInt(p[2], 10))); } catch (e) {}
+    }
+    for (i = 1; i <= 114; i++) { try { if (offPath(r, i)) n.dlDelete(offName(r, i)); } catch (e) {} }
+    store('ayDl', '[]'); DL_SEEN = {};
+    toast('اتمسح كل الصوت المحمّل');
+    renderAudio();
+  };
+  function dlCardHTML() {
+    var pref = load('dlPref', ''), l = dlLedger();
+    return '<div class="card"><div class="card-head"><h2>التلاوة على الجهاز</h2><span class="chip-count">' + esc(dlPrefName(pref || 'off')) + '</span></div>' +
+      '<div class="muted">آيات محمّلة: ' + ar(l.length) + ' · حوالي ' + ar(dlMb(dlTotal())) + ' ميجا من ' + ar(dlMb(DL_CAP)) + ' ميجا.</div>' +
+      '<div class="muted" style="margin-top:6px">لو خلصت المساحة، التطبيق بيوقف التنزيل ويقول لك. الصوت اللي نزل بيشتغل من غير إنترنت.</div>' +
+      '<div class="btn-row" style="margin-top:10px">' +
+      '<button class="btn btn-ghost" onclick="App.dlChange()">تغيير إعداد التنزيل</button>' +
+      '<button class="btn btn-ghost" onclick="App.dlClear()">حذف كل الصوت المحمّل</button></div></div>';
+  }
   var _dlT = 0;
   function dlWatch() { clearInterval(_dlT); _dlT = setInterval(function () { if (S.screen !== 'audio') { clearInterval(_dlT); return; } var st = dlState(); renderAudioPatch(st); if (!st.active || !st.active.length) clearInterval(_dlT); }, 1500); }
   function renderAudioPatch(st) { var e = document.getElementById('offList'); if (e) e.innerHTML = offListHTML(st); }
@@ -4875,6 +4995,8 @@
       '<div class="muted" style="margin:8px 0">تُحفظ الملفات داخل التطبيق لهذا القارئ فقط. كل سورة تُشغَّل من الجهاز لو كانت محمّلة.</div>' +
       '<div id="offList" class="off-list">' + offListHTML(dlState()) + '</div>');
     m.insertBefore(c, m.children[1] || null);
+    try { dlPrune(60); } catch (e) {}
+    m.insertBefore(v13el('div', 'dl-card', dlCardHTML()), c.nextSibling || null);
     var st = dlState(); if (st.active && st.active.length) dlWatch();
   };
 
@@ -5248,12 +5370,26 @@
       var r = RECS[i];
       h += '<button class="ls-rec' + (cur === r.id ? ' on' : '') + '" onclick="App.lsRec(\'' + r.id + '\')"><span>' + esc(r.n) + '</span><em>' + (r.ea ? 'آية آية' : '') + (r.ea && r.mq ? ' · ' : '') + (r.mq ? 'سورة كاملة' : '') + '</em></button>';
     }
-    h += '</div><div class="ls-sec">نطاق التلاوة</div><div class="ls-scopes">';
+    h += '</div>';
+    var dp = load('dlPref', '');
+    h += '<div class="ls-sec">التلاوة على الجهاز</div>';
+    if (!dp) {
+      h += '<div class="ls-hint" style="margin:0 0 8px">تنزّل التلاوة مرة واحدة وتبقى على جهازك، وتشتغل من غير إنترنت بعد كده. اختار مرة واحدة وهنعمل كده كل مرة.</div>' +
+        '<div class="ls-scopes">' +
+        '<button class="ls-sc" onclick="App.lsDl(\'ayah\')"><b>هذه الآية فقط</b><span>أصغر حجم، وتشتغل من غير إنترنت</span></button>' +
+        '<button class="ls-sc" onclick="App.lsDl(\'page\')"><b>الصفحة كلها</b><span>آيات الصفحة اللي أنت فيها</span></button>' +
+        '<button class="ls-sc" onclick="App.lsDl(\'surah\')"><b>السورة كاملة</b><span>أكبر حجم، وتشتغل من غير إنترنت</span></button>' +
+        '<button class="ls-sc" onclick="App.lsDl(\'off\')"><b>من غير تنزيل</b><span>اسمع من الإنترنت زي الأول</span></button>' +
+        '</div>';
+    } else {
+      h += '<div class="ls-hint" style="margin:0 0 8px">التنزيل التلقائي: ' + esc(dlPrefName(dp)) + ' · <b onclick="App.dlForget()" style="color:var(--gold)">تغيير</b></div>';
+    }
+    h += '<div class="ls-sec">نطاق التلاوة</div><div class="ls-scopes">';
     h += '<button class="ls-sc" onclick="App.lsPlay(\'one\')"><i>١</i><b>هذه الآية</b><span>آية واحدة</span></button>';
     h += '<button class="ls-sc" onclick="App.lsPlay(\'page\')"><i>٢</i><b>باقي الصفحة</b><span>من الآية لنهاية الصفحة</span></button>';
     h += '<button class="ls-sc" onclick="App.lsPlay(\'surahEnd\')"><i>٣</i><b>باقي السورة</b><span>من الآية لنهاية السورة</span></button>';
     h += '<button class="ls-sc" onclick="App.lsPlay(\'surah\')"><i>٤</i><b>السورة كاملة</b><span>من أول السورة لآخرها</span></button>';
-    h += '</div><div class="ls-hint">الصوت يحتاج إلى الإنترنت. بعض القرّاء متاحون بالسورة كاملة فقط، وعند اختيار «هذه الآية» معهم تُشغَّل السورة.</div>';
+    h += '</div><div class="ls-hint">الصوت اللي نزّلته بيشتغل من غير إنترنت، والباقي بيتبثّ. بعض القرّاء متاحون بالسورة كاملة فقط، وعند اختيار «هذه الآية» معهم تُشغَّل السورة.</div>';
     e.innerHTML = h;
     e.classList.add('on');
     var vv = $('#viewer'); if (vv) vv.classList.add('shon');
@@ -5280,7 +5416,7 @@
     if (scope === 'surah') {
       if (r.mq) {
         audStop();
-        AUD.list = [{ url: offUrl(r, s), label: 'سورة ' + surahName(s) }];
+        AUD.list = [{ url: offUrl(r, s), s: s, label: 'سورة ' + surahName(s) }];
         AUD.mode = 'surah'; audStart(0);
         toast('سورة ' + surahName(s) + ' · ' + r.n);
         return;
@@ -5290,7 +5426,7 @@
     if (!r.ea) {
       if (r.mq) {
         audStop();
-        AUD.list = [{ url: offUrl(r, s), label: 'سورة ' + surahName(s) }];
+        AUD.list = [{ url: offUrl(r, s), s: s, label: 'سورة ' + surahName(s) }];
         AUD.mode = 'surah'; audStart(0);
         toast(r.n + ' متاح سورة كاملة · ' + surahName(s));
         return;
@@ -5300,10 +5436,10 @@
     }
     var list = [], pg, i, x, arr, started = false, stop = false;
     if (scope === 'one') {
-      list.push({ url: EA + r.ea + '/' + pad3(s) + pad3(a) + '.mp3', p: p, a: a, label: surahName(s) + ' · آية ' + ar(a) });
+      list.push({ url: ayUrl(r, s, a), p: p, a: a, s: s, label: surahName(s) + ' · آية ' + ar(a) });
     } else if (scope === 'surahAll') {
       var recs = ayIdx().by[s] || [];
-      for (i = 0; i < recs.length; i++) list.push({ url: EA + r.ea + '/' + pad3(s) + pad3(recs[i].a) + '.mp3', p: recs[i].p, a: recs[i].a, label: surahName(s) + ' · آية ' + ar(recs[i].a) });
+      for (i = 0; i < recs.length; i++) list.push({ url: ayUrl(r, s, recs[i].a), p: recs[i].p, a: recs[i].a, s: s, label: surahName(s) + ' · آية ' + ar(recs[i].a) });
     } else {
       for (pg = p; pg <= 604 && !stop; pg++) {
         arr = pageAyahs(pg);
@@ -5311,7 +5447,7 @@
           x = arr[i];
           if (!started) { if (pg === p && x[1] === a) started = true; else continue; }
           if (x[0] !== s) { stop = true; break; }
-          list.push({ url: EA + r.ea + '/' + pad3(x[0]) + pad3(x[1]) + '.mp3', p: pg, a: x[1], label: surahName(x[0]) + ' · آية ' + ar(x[1]) });
+          list.push({ url: ayUrl(r, x[0], x[1]), s: x[0], p: pg, a: x[1], label: surahName(x[0]) + ' · آية ' + ar(x[1]) });
         }
         if (scope === 'page' && pg === p) stop = true;
       }
@@ -6159,7 +6295,7 @@
     khatma: '٦٠٤ صفحة، وورد يومي يتعدّل تلقائيًا إذا تأخرت أو سبقت',
     coach: 'تكرار متباعد يثبّت ما حفظته',
     riyad: 'الأحاديث الصحيحة والحسنة من الكتاب',
-    audio: 'تُسمَع التلاوة من الإنترنت ولا تُخزَّن على الجهاز',
+    audio: 'التلاوة تنزل على الجهاز وتشتغل من غير إنترنت',
     names: 'أسماء الله الحسنى التسعة والتسعون ومعانيها',
     mtimes: 'محسوبة على الجهاز نفسه، بدون إنترنت',
     sec: 'سجل الفتح ومحاولات القفل',
@@ -7361,6 +7497,9 @@
         var ch0 = ab.getChannelData(0), ch1 = ab.numberOfChannels > 1 ? ab.getChannelData(1) : ch0;
         var total = ab.length, i = 0;
         function feed() {
+          /* v20.9: if the encoder rejected or closed, stop feeding it. A phone whose
+             AudioEncoder refuses AAC must fail once and cleanly, not throw on every chunk. */
+          if (done) return;
           var guard = 0;
           while (i < total && guard++ < 12) {
             var n = Math.min(FR, total - i);
@@ -7368,10 +7507,12 @@
             data.set(ch0.subarray(i, i + n), 0);
             data.set(ch1.subarray(i, i + n), n);
             var ad = new AudioData({ format: 'f32-planar', sampleRate: SR, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(i / SR * 1e6), data: data });
-            enc.encode(ad);
+            try { enc.encode(ad); } catch (e) { try { ad.close(); } catch (e2) {} if (!done) { done = true; rej(e); } return; }
             ad.close();
             i += n;
+            if (done) return;
           }
+          if (done) return;
           if (i < total) { setTimeout(feed, 0); return; }
           enc.flush().then(function () {
             try { enc.close(); } catch (e) {}
@@ -8247,11 +8388,10 @@
     document.getElementById('vpPlay').onclick = vpToggle;
     document.getElementById('vpPrev').onclick = function () { vpGo(VP.i - 1); };
     document.getElementById('vpNext').onclick = function () { vpGo(VP.i + 1); };
-    /* the frame is drawn and encoded in the page (vpExportClip), but the container it
-       writes is webm. A share that lands in WhatsApp as a file that does not open is
-       worse than a button that does nothing, so the button stays on the native mp4
-       encoder until the in-page path can produce mp4. */
-    document.getElementById('vpShare').onclick = v19Export;
+    /* v20.9: the button asks this phone what it can do, once, and takes the path that
+       works there. An mp4 with real AAC when the page can make one; otherwise the
+       native encoder as before, and we say plainly why. */
+    document.getElementById('vpShare').onclick = vpShareTap;
     vpPaint();
     vpPlay(0);
   }
@@ -8878,7 +9018,48 @@
   }
 
   /* the export the share button calls */
-  function vpExportClip(onlyBase64) {
+  /* v20.9: what this phone can actually do, asked once and remembered for the session.
+     The share button and the probe both lean on this. Never throws. */
+  var VPCAP = null;
+  function vpCap() {
+    if (VPCAP) return VPCAP;
+    var n = native();
+    var hand = !!(n && n.shareFileBase64);
+    var pv = null, pa = null;
+    try {
+      if (window.VideoEncoder && VideoEncoder.isConfigSupported) {
+        pv = VideoEncoder.isConfigSupported({ codec: 'avc1.640028', width: 1080, height: 1920, bitrate: 6000000, framerate: 60 })
+          .then(function (r) { return !!(r && r.supported); }).catch(function () { return false; });
+      }
+    } catch (e) {}
+    try {
+      if (window.AudioEncoder && AudioEncoder.isConfigSupported) {
+        pa = AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 96000 })
+          .then(function (r) { return !!(r && r.supported); }).catch(function () { return false; });
+      }
+    } catch (e) {}
+    VPCAP = Promise.all([pv || Promise.resolve(false), pa || Promise.resolve(false)]).then(function (r) {
+      return { avc: !!r[0], aac: !!r[1], hand: hand, mp4: !!(r[0] && r[1] && hand) };
+    });
+    return VPCAP;
+  }
+  function vpShareTap() {
+    if (VP.busy) return;
+    vpCap().then(function (c) {
+      if (!c.mp4) {
+        toast('هذا الجهاز لا يدعم تجهيز الفيديو داخل التطبيق، جارٍ تجهيزه بالطريقة القديمة…');
+        v19Export();
+        return;
+      }
+      vpExportClip(false, true).then(function (r) {
+        if (r && r.ok) return;
+        /* the in-page path could not finish on this phone: the native encoder still can */
+        if (r && r.err) v19Export();
+      }).catch(function () { v19Export(); });
+    });
+  }
+
+  function vpExportClip(onlyBase64, requireMp4) {
     var d = VP.data;
     if (!d || !d.segs || !d.segs.length) { toast('افتح المعاينة الأول'); return Promise.reject(new Error('no-data')); }
     if (VP.busy) return Promise.reject(new Error('busy'));
@@ -8948,6 +9129,10 @@
           window.__vpDesc = vf.desc ? Array.prototype.slice.call(vf.desc.subarray(0, 24)).join(',') : 'none';
           window.__vpS0 = Array.prototype.slice.call(vf[0].data.subarray(0, 16)).join(',') + ' key=' + vf[0].key + ' n=' + vf.length;
           var useMp4 = vc.mp4 && vf.desc && au && au.packets && au.packets.length && (aacOk || window.__vpForceMp4 === true);
+          /* the share button asked for mp4 and this phone promised it can make one. If the
+             encoder turned out not to deliver AAC, do not quietly ship a webm: hand it back
+             so the native encoder does the job. */
+          if (requireMp4 && !useMp4) throw new Error('no-aac');
           if (useMp4) {
             var vsamp = [], asamp = [];
             for (k = 0; k < vf.length; k++) vsamp.push({ data: vf[k].data, key: vf[k].key, delta: 1000 });
@@ -8992,7 +9177,8 @@
       });
     }).catch(function (e) {
       var why = (e && e.message) ? String(e.message).slice(0, 60) : 'خطأ';
-      toast('تعذّر تجهيز الفيديو (' + why + ')');
+      if (why === 'no-aac') toast('هذا الجهاز لا يدعم تجهيز الفيديو داخل التطبيق، جارٍ تجهيزه بالطريقة القديمة…');
+      else toast('تعذّر تجهيز الفيديو (' + why + ')');
       return { err: why };
     }).then(function (r) {
       VP.busy = false;
