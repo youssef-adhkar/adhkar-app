@@ -259,3 +259,15 @@ body::after{ content:''; position:fixed; left:0; right:0; bottom:0; height:16px;
 .ab-c .ab-sl{ width:34px; min-width:34px; padding:0; justify-content:center }
 .ab-t b{ font-size:.86rem }
 .card.collapsed > .card-head{ border-bottom:0; padding-bottom:0; margin-bottom:0 }
+.tb-act{ display:flex; gap:8px; align-items:center }
+#srchBtn svg{ fill:none; stroke:currentColor }
+.gs-row{ display:block; width:100%; text-align:start; padding:10px 4px; border:0; border-top:1px solid var(--line2); background:none; color:inherit; font:inherit }
+.gs-row:first-of-type{ border-top:0 }
+.gs-row b{ display:block; font-size:.95rem; margin:2px 0 }
+.gs-tag{ display:inline-block; font-size:.7rem; color:var(--gold); border:1px solid var(--line); border-radius:999px; padding:1px 9px }
+.gs-s{ display:block; font-size:.82rem; color:var(--ink2); line-height:1.8 }
+.gs-more{ margin-top:8px }
+#nav::after{ width:calc(100% / 6) }
+.hsearch + .muted, .v20-empty-s{ color:inherit }
+#main[data-sc="search"] .card:first-child .muted{ color:#d8e4dc }
+html[dir="rtl"] #nav::after, #nav::after{ left:var(--nl,0px); right:auto; width:var(--nw,calc(100% / 6)); transform:none; transition:left .2s ease, width .2s ease }

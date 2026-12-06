@@ -2049,6 +2049,83 @@
     afterRender();
   }
 
+  /* ---------------- B: whole-app search ---------------- */
+  var GS = { rows: [], more: {} };
+  var GS_SCREENS = [
+    ['الرئيسية', 'home', 'مواقيت الصلاة اليوم'], ['المصحف', 'mushaf', 'قرآن صفحة'], ['الأذكار', 'adhkar', 'أذكار الصباح المساء'],
+    ['المكتبة', 'books', 'كتب'], ['السنة', 'sunnah', 'حديث سيرة غزوات صحابة'], ['الإعدادات', 'settings', 'ضبط'],
+    ['المسبحة', 'tasbih', 'تسبيح عداد'], ['القبلة', 'qibla', 'اتجاه'], ['يوم الجمعة', 'friday', 'جمعة'], ['رمضان', 'ramadan', 'صيام'],
+    ['ملخّص التقدم', 'stats', 'إحصاءات'], ['أدعية من القرآن', 'duas', 'دعاء ربنا'], ['أدعية المواقف', 'mawaqif', 'دعاء'],
+    ['التقويم', 'cal', 'هجري'], ['جدول الشهر', 'mtimes', 'مواقيت الشهر'], ['الختمة', 'khatma', 'خطة ختم'], ['قصص الأنبياء', 'prophets', 'نبي'],
+    ['القرّاء', 'audio', 'صوت تلاوة قارئ'], ['وضع الحفظ', 'hifz', 'حفظ مراجعة'], ['بحث في القرآن', 'qsearch', 'آية'],
+    ['الأربعون النووية', 'nawawi', 'حديث نووي'], ['أسماء الله الحسنى', 'names', 'اسم'], ['رياض الصالحين', 'riyad', 'حديث'], ['سجل الدخول', 'sec', 'أمان']
+  ];
+  var GS_SET = ['المظهر', 'ألوان وخطوط', 'آية اليوم', 'حجم الخط', 'الإشعارات', 'الأذونات والتشغيل', 'التذكيرات الدورية', 'الأرقام والتعلّم', 'وضع التركيز وقت الصلاة', 'الأمان وسجل الدخول', 'قفل التطبيق', 'النسخ التلقائي', 'موقع الصلاة', 'أوقات التذكير', 'تذكيراتي', 'بعد الصلاة', 'صوت الأذان', 'النسخة الاحتياطية', 'الورد والحفظ', 'التنبيهات', 'عن التطبيق'];
+  function gsPush(sec, tag, t, s, f) { sec.push({ tag: tag, t: t, s: s || '', f: f }); }
+  function gsSnip(txt, nq) {
+    var s = String(txt || '').replace(/\s+/g, ' ');
+    if (s.length <= 150) return s;
+    var k = normAr(s).indexOf(nq); k = k < 0 ? 0 : Math.max(0, k - 30);
+    return (k > 0 ? '… ' : '') + s.slice(k, k + 150) + ' …';
+  }
+  function gsScrollTo(sel, i) {
+    setTimeout(function () { var l = document.querySelectorAll(sel), el = l[i], m = $('#main'); if (el && m) m.scrollTop = Math.max(0, el.offsetTop - 90); }, 80);
+  }
+  function gsCollect(raw) {
+    var nq = normAr(raw), S2 = [], i, j, x;
+    var sec = function (k, title) { var o = { k: k, title: title, rows: [] }; S2.push(o); return o.rows; };
+    var A = sec('scr', 'الشاشات والإعدادات');
+    GS_SCREENS.forEach(function (r) { if (normAr(r[0] + ' ' + r[2]).indexOf(nq) >= 0) gsPush(A, 'شاشة', r[0], '', function () { go(r[1]); }); });
+    GS_SET.forEach(function (n) { if (normAr(n).indexOf(nq) >= 0) gsPush(A, 'الإعدادات', n, '', function () { go('settings'); setTimeout(function () { var h = document.querySelectorAll('#main .card-head h2'); for (var k = 0; k < h.length; k++) if (h[k].textContent.trim() === n) { var c = h[k].closest('.card'); if (c) c.classList.remove('collapsed'); var m = $('#main'); if (m && c) m.scrollTop = Math.max(0, c.offsetTop - 90); } }, 120); }); });
+    var B = sec('sur', 'السور');
+    SURAHS.forEach(function (s) { if (normAr(s.name).indexOf(nq) >= 0 || normAr('سورة ' + s.name).indexOf(nq) >= 0) gsPush(B, 'سورة', 'سورة ' + s.name, ar(s.ayahs) + ' آية · ' + s.type + ' · صفحة ' + ar(s.page), function () { openSurah(s.n); }); });
+    var C = sec('ay', 'القرآن');
+    if (nq.length >= 2) searchQuran(raw).forEach(function (r) { gsPush(C, r.tm ? 'القرآن (التفسير)' : 'القرآن', surahName(r.s) + ' · آية ' + ar(r.a), gsSnip(r.tm ? r.f : r.t, nq), function () { openAt(r.page, r.a); }); });
+    var D = sec('adh', 'الأذكار');
+    DATA.forEach(function (c, ci) { c.items.forEach(function (it) { if (normAr(it.text).indexOf(nq) >= 0) gsPush(D, c.title, c.title, gsSnip(it.text, nq), function () { goCat(ci); }); }); });
+    var E = sec('had', 'الأحاديث');
+    HAD().forEach(function (h) { if (normAr(h.text + ' ' + (h.sharh || '')).indexOf(nq) >= 0) gsPush(E, h.grade || 'حديث', 'حديث رقم ' + ar(h.no), gsSnip(h.text, nq) + (h.ref ? ' (' + h.ref + ')' : ''), function () { S.sunTab = 0; go('sunnah'); setTimeout(function () { openHadith(h.no); }, 120); }); });
+    var F = sec('nw', 'الأربعون النووية');
+    NAWAWI.forEach(function (h, k) { if (normAr(h.text + ' ' + (h.sharh || '')).indexOf(nq) >= 0) gsPush(F, 'الأربعون', 'حديث ' + ar(h.n), gsSnip(h.text, nq), function () { go('nawawi'); gsScrollTo('#main .hcard.nw', k); }); });
+    var G = sec('riy', 'رياض الصالحين');
+    var RH = RIY().h; for (i = 0; i < RH.length; i++) { x = RH[i]; if (normAr(x[2]).indexOf(nq) >= 0) (function (x) { gsPush(G, 'رياض الصالحين', x[3] || 'حديث', gsSnip(x[2], nq), function () { RY.q = raw; RY.b = -1; RY.lim = 25; go('riyad'); }); })(x); }
+    var H = sec('bk', 'الكتب');
+    (window.BOOKS || []).forEach(function (b) { if (normAr(b.t + ' ' + b.a + ' ' + b.c).indexOf(nq) >= 0) gsPush(H, b.c || 'كتاب', b.t, b.a, function () { BK.q = b.t; BK.cat = 'الكل'; go('books'); }); });
+    var I = sec('nm', 'أسماء الله الحسنى');
+    NAMES99.forEach(function (n, k) { if (normAr(n.ar + ' ' + (n.mean || '')).indexOf(nq) >= 0) gsPush(I, 'الأسماء', n.ar, n.mean, function () { go('names'); gsScrollTo('#main .name-row', k); }); });
+    var J = sec('du', 'الأدعية');
+    try { qDuas().forEach(function (d) { if (normAr(d.t).indexOf(nq) >= 0) gsPush(J, 'دعاء من القرآن', surahName(d.s) + ' · آية ' + ar(d.n), gsSnip(d.t, nq), function () { go('duas'); }); }); } catch (e) {}
+    var K = sec('se', 'السيرة');
+    (SEERAH2.length ? SEERAH2 : SEERAH).forEach(function (s, k) { if (normAr(s.t + ' ' + s.x).indexOf(nq) >= 0) gsPush(K, s.y || 'السيرة', s.t, gsSnip(s.x, nq), function () { S.sunTab = 2; go('sunnah'); gsScrollTo('#selist .se-card', k); }); });
+    var L = sec('rc', 'القرّاء');
+    RECS.forEach(function (r) { if (normAr(r.n).indexOf(nq) >= 0) gsPush(L, 'قارئ', String(r.n).replace(/\s*[(（][^)）]*[)）]\s*/g, ''), '', function () { go('audio'); }); });
+    return S2;
+  }
+  var _gsPaint0 = paintSearch;
+  paintSearch = function () {
+    var raw = (S.gq || '').trim(), nq = normAr(raw), el = $('#gres');
+    if (!el) return;
+    if (nq.length < 2) { _gsPaint0(); return; }
+    var secs = gsCollect(raw), h = '', total = 0;
+    GS.rows = [];
+    secs.forEach(function (s) {
+      if (!s.rows.length) return;
+      total += s.rows.length;
+      var lim = GS.more[s.k] || 5;
+      h += '<div class="card gs-sec"><div class="card-head"><h2>' + esc(s.title) + '</h2><span class="chip-count">' + ar(s.rows.length) + '</span></div>';
+      s.rows.slice(0, lim).forEach(function (r) {
+        GS.rows.push(r);
+        h += '<button class="gs-row" onclick="App.gsGo(' + (GS.rows.length - 1) + ')"><span class="gs-tag">' + esc(r.tag) + '</span><b>' + esc(r.t) + '</b>' + (r.s ? '<span class="gs-s">' + esc(r.s) + '</span>' : '') + '</button>';
+      });
+      if (s.rows.length > lim) h += '<button class="btn btn-ghost sm gs-more" onclick="App.gsMore(\'' + s.k + '\')">عرض المزيد (' + ar(s.rows.length - lim) + ')</button>';
+      h += '</div>';
+    });
+    el.innerHTML = total ? h : '<div class="muted" style="padding:8px 4px">لا توجد نتائج. جرّب كلمة أخرى.</div>';
+  };
+  function gsGo(i) { var r = GS.rows[i]; if (r && r.f) r.f(); }
+  function gsMore(k) { GS.more[k] = (GS.more[k] || 5) + 15; var m = $('#main'), t = m ? m.scrollTop : 0; paintSearch(); if (m) m.scrollTop = t; }
+  function openGSearch() { S.gq = ''; GS.more = {}; go('search'); setTimeout(function () { var i = document.getElementById('gq'); if (i) i.focus(); }, 120); }
+
   /* ---------------- settings ---------------- */
   function loadLoc() {
     var o = null, n = native();
@@ -7728,6 +7805,7 @@
     msPaint(); msBar();
   };
   window.App = window.App || {};
+  App.gsGo = gsGo; App.gsMore = gsMore; App.openGSearch = openGSearch;
   App.shVideo = V18.shVideo; App.shMulti = V18.shMulti;
   App.msStart = V18.msStart; App.msTap = V18.msTap; App.msClear = V18.msClear;
   App.msVideo = V18.msVideo; App.msAudio = V18.msAudio;
@@ -8630,7 +8708,7 @@
       if (!nav) return;
       var bs = nav.querySelectorAll('button');
       for (var i = 0; i < bs.length; i++) {
-        if (bs[i].classList.contains('on')) { nav.style.setProperty('--i', i); return; }
+        if (bs[i].classList.contains('on')) { nav.style.setProperty('--i', i); nav.style.setProperty('--nl', (bs[i].offsetLeft + 3) + 'px'); nav.style.setProperty('--nw', (bs[i].offsetWidth - 6) + 'px'); return; }
       }
     }
     try {
