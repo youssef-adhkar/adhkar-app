@@ -7824,7 +7824,7 @@
       try { App.initV14(); } catch (e) {}
       try { App.initV15(); } catch (e) {}
       try { App.initV16(); } catch (e) {}
-      lzIdle(function () { QUR(); });
+      setTimeout(function () { lzIdle(function () { QUR(); }); }, 2200);
       loadLoc();
       applyFont();
       applyHC();
@@ -7871,7 +7871,7 @@
       }
     } catch (e) {}
     var sp = $('#splash');
-    if (sp) { if (/[?&]nosplash/.test(location.search || '')) sp.classList.add('off'); else setTimeout(function () { sp.classList.add('off'); }, 1000); }
+    if (sp) { if (/[?&]nosplash/.test(location.search || '')) sp.classList.add('off'); else setTimeout(function () { sp.classList.add('off'); setTimeout(function () { if (sp.parentNode) sp.parentNode.removeChild(sp); }, 400); }, 350); }
     var h = $('#hijri');
     if (h) h.textContent = hijri();
     var lc = $('#lClose');
