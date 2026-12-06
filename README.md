@@ -1,2 +1,3 @@
-# adhkar-app
-Adhkar app releases and update manifest
+# Sakinah
+
+Web source of the Sakinah app (web/). Work in progress, v20.6.

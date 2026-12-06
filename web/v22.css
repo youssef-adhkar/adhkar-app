@@ -1,0 +1,261 @@
+/* ============================================================
+   20.6 — the mushaf page, the reader menu, the book reader
+   ============================================================ */
+#viewer .mpage.txt{
+  display:flex !important; flex-direction:column !important;
+  background:radial-gradient(125% 80% at 50% 0%, #FFFDF4 0%, #FBF3DD 58%, #F4E8CB 100%) !important;
+  padding:calc(env(safe-area-inset-top,0px) + 18px) 15px calc(10px + env(safe-area-inset-bottom,0px)) !important;
+  height:100% !important; max-height:100% !important; min-height:0 !important;
+  overflow:hidden !important; box-sizing:border-box;
+}
+#viewer .mtext{
+  font-family:'Amiri Quran','Quran Naskh',serif !important;
+  font-size:var(--mfs,1.56rem) !important;
+  line-height:2.02 !important;
+  color:#1b1a14;
+  text-align:justify; text-align-last:center;
+  word-spacing:.02em;
+  flex:1 1 auto; min-height:0; height:100%;
+  display:flex; flex-direction:column;
+  padding:0 3px; position:relative;
+}
+#viewer .mtext::before{
+  content:''; position:absolute; inset:-12px -1px -10px; display:block !important;
+  border:1.5px solid rgba(160,124,40,.40); border-radius:4px; pointer-events:none;
+}
+#viewer .mtext::after{
+  content:''; position:absolute; inset:-3px 4px -5px; display:block !important;
+  border:1px solid rgba(160,124,40,.18); border-radius:2px; pointer-events:none;
+}
+#viewer .mtext .mph{
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  flex:0 0 auto; padding:0 46px 8px 3px; margin-bottom:11px; min-height:34px;
+  border-bottom:1px solid rgba(160,124,40,.22);
+  font-size:.65rem; font-weight:700; color:#8a6d24; letter-spacing:.2px;
+}
+#viewer .mtext .mph b{ font-family:var(--head); font-size:.82rem; font-weight:700; color:#6d5615; }
+#viewer .mtext .mpbody{ flex:1 1 auto; min-height:0; overflow:hidden; }
+#viewer .mtext .mpn{ flex:0 0 auto; text-align:center; padding-top:10px; padding-bottom:2px; }
+#viewer .mtext .mpn span{
+  display:inline-block; font-family:var(--num); font-size:.68rem; color:#7d6119;
+  border:1px solid rgba(160,124,40,.45); border-radius:999px; padding:2px 13px;
+  background:rgba(216,182,99,.12);
+}
+#viewer .mtext .an{
+  display:inline-flex; align-items:center; justify-content:center;
+  min-width:1.34em; height:1.34em; padding:0 .14em; margin:0 .13em;
+  border:1px solid rgba(160,124,40,.68); border-radius:50%;
+  font-family:var(--num); font-size:.58em; color:#7d6119; vertical-align:.2em;
+  background:radial-gradient(circle, rgba(216,182,99,.24), transparent 72%);
+}
+/* the last word and its ayah marker move together */
+#viewer .mtext .tail{ white-space:nowrap; }
+#viewer .mtext .sbanner{
+  display:flex; align-items:center; gap:10px; margin:15px 0 11px;
+  padding:0; background:none !important; border:none; border-radius:0;
+  box-shadow:none !important; text-shadow:none !important;
+}
+#viewer .mtext .sbanner::before,#viewer .mtext .sbanner::after{
+  content:''; flex:1; height:1px; font-size:0;
+  background:linear-gradient(90deg, transparent, rgba(160,124,40,.5));
+}
+#viewer .mtext .sbanner::after{ background:linear-gradient(270deg, transparent, rgba(160,124,40,.5)); }
+#viewer .mtext .sbanner span{
+  flex:0 0 auto; padding:4px 18px; border-radius:6px;
+  border:1px solid rgba(160,124,40,.45); background:rgba(216,182,99,.1);
+  font-family:var(--head); font-size:.9rem; font-weight:700; color:#5d4a10;
+}
+#viewer .mtext .bsm{
+  text-align:center; font-family:'Amiri Quran',serif; font-size:1.22rem;
+  color:#2b2515; margin:0 0 10px;
+}
+#viewer .mtext .w.saj{ color:#9c6f1f; }
+/* الفاتحة: كل آية في سطرها، في وسط الصفحة */
+#viewer .mtext[data-p="1"]{ text-align:center !important; text-align-last:center !important; }
+#viewer .mtext[data-p="1"] .ay{ display:block; }
+#viewer .vmore{ top:calc(env(safe-area-inset-top,0px) + 12px) !important; width:34px !important; height:34px !important; }
+[data-theme="night"] #viewer .mpage.txt,[data-theme="amoled"] #viewer .mpage.txt{
+  background:radial-gradient(125% 80% at 50% 0%, #16281F 0%, #0F1D17 60%, #0B1611 100%) !important;
+}
+[data-theme="night"] #viewer .mtext,[data-theme="amoled"] #viewer .mtext{ color:#EDE3CB; }
+[data-theme="night"] #viewer .mtext::before,[data-theme="amoled"] #viewer .mtext::before{ border-color:rgba(201,162,74,.30); }
+[data-theme="night"] #viewer .mtext::after,[data-theme="amoled"] #viewer .mtext::after{ border-color:rgba(201,162,74,.14); }
+[data-theme="night"] #viewer .mtext .mph,[data-theme="amoled"] #viewer .mtext .mph{ color:#B79B5E; border-bottom-color:rgba(201,162,74,.18); }
+[data-theme="night"] #viewer .mtext .mph b,[data-theme="amoled"] #viewer .mtext .mph b{ color:#D8BE83; }
+[data-theme="night"] #viewer .mtext .an,[data-theme="amoled"] #viewer .mtext .an{ color:#D6B25E; border-color:rgba(201,162,74,.45); }
+[data-theme="night"] #viewer .mtext .sbanner span,[data-theme="amoled"] #viewer .mtext .sbanner span{
+  color:#E3CB93; border-color:rgba(201,162,74,.4); background:rgba(201,162,74,.08);
+}
+[data-theme="night"] #viewer .mtext .mpn span,[data-theme="amoled"] #viewer .mtext .mpn span{
+  color:#C0A768; border-color:rgba(201,162,74,.35); background:rgba(201,162,74,.08);
+}
+[data-theme="night"] #viewer .mtext .w.saj,[data-theme="amoled"] #viewer .mtext .w.saj{ color:#E0BE79; }
+
+/* ===== book reader: the page-turn animation carried animation-fill-mode:both,
+   so after the first turn its final transform:none sat on the page image and
+   beat the inline transform the zoom writes. Removed; the reader owns the
+   gesture so the browser cannot take the pinch away from it. ===== */
+.br-img.turnR,.br-img.turnL{ animation:none !important; }
+.bread,.br-body{ touch-action:none !important; }
+.br-body img{ transform-origin:center center; }
+
+/* ===== v20.6: the player that follows you around ===== */
+.audbar{
+  left:12px; right:12px; bottom:calc(88px + env(safe-area-inset-bottom,0px)); z-index:85;
+  background:linear-gradient(180deg, color-mix(in srgb, var(--surface) 96%, #000 4%), var(--surface));
+  color:var(--ink); border-radius:20px; padding:10px 12px 9px;
+  border:1px solid color-mix(in srgb, var(--gold) 30%, transparent);
+  box-shadow:0 -10px 30px -18px rgba(0,0,0,.55), 0 14px 34px -22px rgba(0,0,0,.5);
+}
+.viewer.on ~ .audbar{ bottom:calc(76px + env(safe-area-inset-bottom,0px)) }
+.ab-main{ display:flex; align-items:center; gap:10px }
+.ab-art{ width:38px; height:38px; flex:0 0 auto; display:grid; place-items:center;
+  border-radius:12px; border:1px solid color-mix(in srgb,var(--gold) 40%, transparent);
+  background:radial-gradient(circle at 30% 20%, color-mix(in srgb,var(--gold) 26%, transparent), transparent 70%);
+  font-family:var(--num); font-size:.8rem; color:var(--gold); }
+.ab-art svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round }
+.ab-t{ flex:1 1 auto; min-width:0 }
+.ab-t b{ display:block; font-family:var(--head); font-size:.82rem; font-weight:700; color:var(--ink);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.ab-t span{ display:block; font-size:.66rem; color:var(--ink2); margin-top:1px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.ab-c{ display:flex; align-items:center; gap:4px; direction:ltr; flex:0 0 auto }
+.ab-c button{ border:1px solid color-mix(in srgb,var(--gold) 22%, transparent); background:transparent;
+  color:var(--ink); width:34px; height:34px; border-radius:11px; display:grid; place-items:center; padding:0 }
+.ab-c button svg{ width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round }
+.ab-c .ab-p{ width:42px; height:42px; border-radius:14px; border-color:transparent;
+  background:linear-gradient(150deg, var(--brand), var(--brand2)); color:var(--brand-ink) }
+.ab-c .ab-p svg{ width:18px; height:18px; fill:currentColor; stroke:none }
+.ab-c .ab-x{ color:var(--ink2) }
+.ab-c button:active{ transform:scale(.94) }
+.ab-bar{ margin-top:8px }
+
+
+/* the sleep-timer button that lives in the same row */
+.ab-c .ab-sl{ width:34px; height:34px; border-radius:11px; font-size:.9rem; line-height:1;
+  display:grid; place-items:center; color:var(--ink2); background:transparent;
+  border:1px solid color-mix(in srgb,var(--gold) 22%, transparent) }
+
+.ab-c .ab-sl{ display:inline-flex; align-items:center; gap:2px; padding:0 6px; width:auto; min-width:34px }
+.ab-c .ab-sl svg{ width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round }
+.ab-c .ab-sl small{ font-size:.6rem; color:var(--ink2) }
+
+
+/* ---------- 20.6: hero strip, hero time, ring %, dock gutter ---------- */
+.v20-hero{ padding:20px 18px 14px }
+.v20-htime{ font-size:1.78rem; line-height:1.3; letter-spacing:.16em; font-weight:700;
+  margin-top:6px; white-space:nowrap; font-variant-numeric:tabular-nums; word-spacing:.05em }
+.v20-strip{ display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:0; justify-content:initial;
+  margin:0 -18px; padding:14px 14px 16px }
+.v20-bead{ flex:none; min-width:0; padding:0 }
+.v20-bead b{ font-size:.66rem; font-weight:700; letter-spacing:0; margin-bottom:4px; opacity:.95 }
+.v20-bead .tm{ display:flex; align-items:baseline; justify-content:center; gap:1px; white-space:nowrap; min-width:0 }
+.v20-bead .tm .d{ font-size:1.15rem; letter-spacing:.02em }
+.v20-bead .tm .ap{ font-size:.5em; margin-right:0 }
+.v20-mp{ display:flex; align-items:center; justify-content:center; gap:1px; white-space:nowrap;
+  font-size:1rem; line-height:1; inset:0 }
+.v20-mp i{ font-size:.62rem }
+/* dock sits 10px off the bottom edge; fill that gutter so the list does not show through */
+body::after{ content:''; position:fixed; left:0; right:0; bottom:0; height:16px;
+  background:var(--bg); z-index:5; pointer-events:none }
+/* adhkar card: numbers that add up, and a divider for the uncounted category */
+.dr-sep{ display:flex; align-items:center; gap:8px; margin:12px 0 8px; color:var(--muted); font-size:.7rem }
+.dr-sep::before,.dr-sep::after{ content:''; flex:1; height:1px; background:var(--line) }
+.dr-rows-x .dr-n{ opacity:.75 }
+.dr-rows-x .dr-c{ opacity:.75 }
+.dr-c{ font-size:.8rem; font-weight:600 }
+
+/* digits: Reem Kufi is registered for U+0660-0669 only and its digit advances overlap
+   at display sizes, so times render in Cairo instead */
+.v20-htime,.v20-bead .tm,.v20-bead .tm .d,.v20-bead .tm .ap,.v20-hcd b,.v20-hcd,
+.tp .t,.times-row .t,.v20-night span,.v20-mp{
+  font-family:'Cairo',system-ui,sans-serif; font-variant-numeric:normal }
+.v20-htime{ font-size:1.72rem!important; letter-spacing:.18em;
+  font-family:system-ui,-apple-system,Roboto,sans-serif!important }
+
+/* 20.6 pass 2: clear gaps between digits, readable prayer labels, no content in the
+   band between the floating player and the dock */
+.v20-bead{ color:rgba(247,239,218,.8) }
+.v20-bead b{ font-size:.7rem; color:rgba(247,239,218,.95); letter-spacing:.02em; opacity:1 }
+.v20-bead.now b{ color:var(--gold2) }
+.v20-bead .tm .d{ font-size:1.06rem; letter-spacing:.08em;
+  font-family:system-ui,-apple-system,Roboto,sans-serif }
+.v20-bead .tm .ap{ letter-spacing:0 }
+
+
+/* 20.6 pass 3: per-digit gaps, strip digits legible */
+.v20-htime{ font-family:'V20 Text',system-ui,sans-serif!important; font-size:1.72rem!important;
+  letter-spacing:0!important; word-spacing:0!important }
+.v20-htime .dg{ display:inline-block; padding:0 .055em }
+.v20-bead .tm,.v20-bead .tm span{ opacity:1 }
+.v20-bead .tm .d{ font-family:'V20 Text',system-ui,sans-serif; font-size:1.1rem; letter-spacing:0;
+  color:rgba(247,239,218,.95) }
+.v20-bead .tm .d .dg{ display:inline-block; padding:0 .04em }
+.v20-bead.now .tm .d{ color:var(--gold2) }
+.v20-bead .tm .ap{ font-size:.62em; opacity:.9 }
+
+.v20-bead .tm .d{ color:#f7efda; font-weight:600 }
+.v20-bead .tm .ap{ color:rgba(247,239,218,.85) }
+
+.v20-bead .tm .d{ font-size:1.22rem; font-weight:600; letter-spacing:0 }
+.v20-bead .tm .ap{ font-size:.6em }
+
+/* force LTR digit order inside time strings (bidi was reversing them) */
+.v20-bead .tm .d{ direction:ltr; unicode-bidi:isolate; display:inline-block }
+.v20-htime{ direction:ltr; unicode-bidi:isolate; text-align:right }
+.v20-hcd b{ direction:ltr; unicode-bidi:isolate; display:inline-block }
+.ring .val{ direction:ltr; unicode-bidi:isolate }
+
+.v20-htime .hap{ display:inline-block; font-size:.8em; margin-inline-end:.25em }
+.v20-mp{ direction:ltr; unicode-bidi:isolate }
+
+/* 20.6 home defects */
+.card.smart .btn{ width:auto; min-width:132px; padding:9px 30px; font-size:.86rem; display:inline-flex; justify-content:center; margin:2px auto 0; min-height:0; border-radius:999px }
+.card.smart .smart-d{ margin-bottom:10px }
+.plog{ max-width:318px; margin:0 auto; gap:8px }
+.pl-row{ gap:10px }
+.pl-day{ width:56px; flex:none }
+.pl-dots{ flex:none; gap:8px }
+.pl-dot{ width:20px; height:20px; border-radius:7px }
+.pl-n{ margin-inline-start:auto; min-width:26px; text-align:left; direction:ltr }
+.dr-ring .lbl{ flex-direction:column; gap:2px; direction:ltr; font-family:'V20 Text',system-ui,sans-serif }
+.dr-ring .lbl .lp{ display:flex; align-items:baseline; gap:1px; direction:ltr }
+.dr-ring .lbl b{ font-size:1.3rem; font-weight:700; line-height:1 }
+.dr-ring .lbl i{ font-size:.72rem; font-style:normal; font-weight:700 }
+.dr-ring .lbl small{ font-size:.68rem; color:var(--muted); font-weight:500; line-height:1 }
+
+.dr-ring .lbl b{ font-size:1.7rem }
+.dr-ring .lbl i{ font-size:.9rem }
+.dr-ring .lbl .lp0 b{ font-size:1.3rem; font-family:'Cairo',system-ui,sans-serif }
+.dr-ring .lbl small{ font-size:.78rem; margin-top:2px }
+.dr-ring .lbl small{ direction:rtl; unicode-bidi:isolate }
+
+.plog{ max-width:none; margin:0; gap:9px }
+.pl-row{ gap:0 }
+.pl-day{ width:56px; flex:none }
+.pl-dots{ flex:1; justify-content:space-between; gap:0; padding:0 14px }
+.pl-dot{ width:22px; height:22px }
+.pl-n{ margin-inline-start:0; width:30px; text-align:left }
+
+/* 20.6 floating player: a card that sits anywhere, no slide, no fade */
+.audbar{ position:fixed; display:none; transform:none!important; transition:none!important;
+  left:auto; right:12px; bottom:calc(92px + env(safe-area-inset-bottom,0px));
+  width:min(352px, calc(100vw - 24px)); z-index:85; touch-action:none; user-select:none; -webkit-user-select:none;
+  background:var(--surface); border-radius:22px; padding:10px 12px 9px }
+.audbar.on{ display:block }
+.viewer.on ~ .audbar{ bottom:calc(92px + env(safe-area-inset-bottom,0px)) }
+.ab-main{ cursor:grab }
+.ab-art{ background:none!important; border:0!important; width:44px; height:44px }
+.ab-art svg{ width:44px; height:44px; fill:none; stroke:none }
+.ab-art .mp-st{ fill:var(--brand); stroke:var(--gold); stroke-width:1.1 }
+.ab-art .mp-n{ fill:#F7EFDA; font-size:13px; font-weight:700; font-family:'V20 Text',system-ui,sans-serif; stroke:none }
+.ab-art .mp-dot{ fill:var(--gold); stroke:none }
+.ab-c button:active{ transform:none }
+.audbar{ width:min(376px, calc(100vw - 16px)); padding:9px 10px 8px }
+.ab-main{ gap:8px }
+.ab-c{ gap:3px }
+.ab-c button{ width:34px; height:34px; border-radius:11px }
+.ab-c .ab-p{ width:40px; height:40px; border-radius:13px }
+.ab-c .ab-sl{ width:34px; min-width:34px; padding:0; justify-content:center }
+.ab-t b{ font-size:.86rem }
+.card.collapsed > .card-head{ border-bottom:0; padding-bottom:0; margin-bottom:0 }

@@ -1,0 +1,192 @@
+/* ============================================================
+   20.2 — identity layer (approved direction, Cairo, gold hairlines)
+   Loaded after style.css + v20.css. Overrides only; no layout rewrite.
+   ============================================================ */
+
+/* gold hairlines instead of the blue-grey rules */
+:root{
+  --line: color-mix(in srgb, var(--gold) 24%, transparent);
+  --line2: color-mix(in srgb, var(--gold) 13%, transparent);
+}
+[data-theme="night"]{ --line:#24372c; --line2:#1b2a22; }
+[data-theme="amoled"]{ --line:#241f12; --line2:#191509; }
+
+/* cards: hairline frame + corner diamonds, like the approved mockups */
+.card{
+  border:1px solid color-mix(in srgb, var(--gold) 26%, transparent);
+  border-radius:20px;
+  position:relative;
+  box-shadow:var(--shadow-sm), inset 0 1px 0 color-mix(in srgb, var(--gold) 8%, transparent);
+}
+.card:not(.tool)::before,.card:not(.tool)::after{
+  content:""; position:absolute; width:7px; height:7px;
+  border:1px solid color-mix(in srgb, var(--gold) 55%, transparent);
+  transform:rotate(45deg); pointer-events:none; opacity:.75;
+}
+.card:not(.tool)::before{ top:8px; inset-inline-end:8px; }
+.card:not(.tool)::after{ bottom:8px; inset-inline-start:8px; }
+/* keep the corners out of the way of cards that already paint their own pseudo-elements */
+.hero::before,.hero::after,.adh-card::before,.adh-card::after{ display:none; }
+
+/* section headers get a fading gold rule instead of a hard line */
+.card-head{
+  border-bottom:1px solid color-mix(in srgb, var(--gold) 16%, transparent);
+  padding-bottom:10px; margin-bottom:12px;
+}
+
+/* prayer-time digits: bigger and heavier so ٥ and ٠ never look alike */
+.times-row{ gap:5px; }
+.tp{ padding:10px 3px; }
+.tp .t{ font-family:var(--serif); font-size:1.25rem; font-weight:700; letter-spacing:0;
+  display:flex; align-items:baseline; justify-content:center; gap:7px; white-space:nowrap; margin-top:3px; }
+.tp .t .ap{ font-size:.62em; font-weight:700; opacity:.9; }
+.tp .n{ font-size:.68rem; letter-spacing:.2px; }
+.hero-time, .hero-cd b{ font-family:var(--serif); font-weight:700; }
+
+/* nav + buttons: crisper press state, gold focus ring */
+.btn:active{ transform:scale(.975); }
+.btn:focus-visible{ outline:2px solid color-mix(in srgb, var(--gold) 60%, transparent); outline-offset:2px; }
+
+/* bottom dock: gold indicator that slides, not a colour swap */
+.dock, .tabbar{ position:relative; }
+.dock button, .dock a, .tabbar button{ transition:color .22s var(--ease), transform .22s var(--ease); }
+.dock button:active, .tabbar button:active{ transform:translateY(-1px); }
+
+/* staggered entry for the pieces of a screen: transform+opacity only (60fps) */
+@keyframes v21In{ from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:none} }
+.screen > .card, .screen > .hero{ animation:v21In .24s var(--ease) both; }
+.screen > .card:nth-child(1),.screen > .hero:nth-child(1){ animation-delay:0ms }
+.screen > .card:nth-child(2){ animation-delay:40ms }
+.screen > .card:nth-child(3){ animation-delay:80ms }
+.screen > .card:nth-child(4){ animation-delay:120ms }
+.screen > .card:nth-child(5){ animation-delay:160ms }
+.screen > .card:nth-child(n+6){ animation-delay:200ms }
+
+/* screen switch: fade+lift instead of a hard swap */
+#main{ transition:opacity .2s var(--ease); }
+body.enter #main{ animation:v21In .22s var(--ease) both; }
+
+@media (prefers-reduced-motion: reduce){
+  .screen > .card, .screen > .hero, body.enter #main{ animation:none !important; }
+}
+
+/* prayer strip: digits must be readable — ٥ and ٠ are a ring vs a dot */
+.v20-bead{ color:rgba(247,239,218,.82); }
+.v20-bead b{ font-size:.7rem; }
+.v20-bead .tm{ display:flex; align-items:baseline; justify-content:center; gap:5px;
+  font-family:var(--serif); font-size:1.15rem; font-weight:700; line-height:1.15;
+  opacity:1; margin-top:1px; letter-spacing:0; }
+.v20-bead .tm .d{ font-size:1.15rem; opacity:1; }
+.v20-bead .tm .ap{ font-size:.56em; font-weight:700; opacity:.82; }
+.v20-bead.now .tm{ color:var(--gold2); }
+html[data-theme="day"] .v20-bead{ color:rgba(31,42,38,.8); }
+
+.v20-strip{ gap:0; justify-content:space-between; padding-left:10px; padding-right:10px; }
+.v20-bead{ padding:0; flex:0 0 auto; }
+.v20-bead .tm .ap{ margin-right:1px; }
+
+
+/* day-circle label: the Arabic zero is a dot — make it big enough to read */
+.dr-ring .lbl{ gap:2px; }
+.dr-ring .lbl b{ font-size:1.95rem; font-weight:800; line-height:1; letter-spacing:0; }
+.dr-ring .lbl i{ font-style:normal; font-size:.6em; font-weight:700; opacity:.72; }
+/* keep the leftmost prayer cell off the card edge */
+.v20-strip{ padding:12px 20px 16px; }
+
+/* ============ v20.3 — performance pass ============ */
+/* no permanent compositor layers, no blur, no entry animations */
+.card,.hcard,.qcard,.tp,.surah{ will-change:auto !important; }
+#viewer,.tpanel,#mg,.ad-badge{ backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
+.screen > .card, .screen > .hero{ animation:none !important; }
+body.enter #main{ animation:none !important; }
+.nav button.on svg{ animation:none !important; }
+.mpage.turnR,.mpage.turnL{ animation:none !important; }
+.viewer.on{ animation:none !important; }
+#viewer .mpage{ transition:none !important; }
+
+/* ============ v20.3 — reader: full-bleed page, one ⋮, static premium backdrop ============ */
+#viewer{
+  background:
+    radial-gradient(105% 70% at 50% 50%, #1d3d33 0%, #142c24 46%, #0b1713 100%);
+}
+#viewer .vtop{ display:none !important; }
+html[data-theme="day"] #viewer{
+  background: radial-gradient(105% 70% at 50% 50%, #f4ead4 0%, #e9dec4 48%, #dbcdaf 100%);
+}
+html[data-theme="day"] #viewer .vmore{ border-color:rgba(120,92,32,.30); background:rgba(255,252,244,.72); color:#6a5320; }
+html[data-theme="day"] #viewer .vpg{ border-color:rgba(120,92,32,.26); background:rgba(255,252,244,.62); color:#6a5320; }
+html[data-theme="day"] #viewer .vpage{ color:#7a6330; }
+#viewer .vbody{ flex:1 1 auto; display:flex; align-items:center; justify-content:center;
+  padding:0 !important; overflow:hidden; position:relative; }
+#viewer .mpage{ width:100% !important; max-width:none; margin:0; padding:0 !important;
+  border:none !important; border-radius:0 !important; background:transparent !important; box-shadow:none !important; }
+#viewer .mpage::before, #viewer .mpage::after{ display:none !important; }
+#viewer .mpage img{ width:100%; height:auto; display:block; border-radius:0 !important;
+  box-shadow:0 0 0 1px rgba(214,178,94,.30), 0 24px 60px -32px rgba(0,0,0,.95); }
+#viewer .mpage .pnum, #viewer .mpage .mfoot{ display:none !important; }
+#viewer .mpage.txt{ padding:16px 14px !important; border-radius:14px !important; width:calc(100% - 20px) !important; }
+
+#viewer .vmore{ position:absolute; top:calc(env(safe-area-inset-top,0px) + 8px); right:10px; z-index:6;
+  width:38px; height:38px; padding:0; border-radius:50%; display:grid; place-items:center;
+  border:1px solid rgba(214,178,94,.26); background:rgba(9,20,17,.5); color:#e9d9a8; }
+#viewer .vmore svg{ fill:currentColor; }
+
+
+#viewer .vbot{ position:relative; z-index:6; display:flex; align-items:center; justify-content:space-between;
+  gap:10px; padding:8px 16px calc(12px + env(safe-area-inset-bottom,0px)); background:transparent !important; }
+#viewer .vpg{ width:46px; height:46px; flex:0 0 auto; display:grid; place-items:center; padding:0;
+  border-radius:13px; border:1px solid rgba(214,178,94,.22); background:rgba(9,20,17,.32); color:#e3cf95; }
+#viewer .vpg svg{ fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+#viewer .vpage{ flex:1 1 auto; text-align:center; color:#cbb984; font-size:.88rem; font-weight:700; letter-spacing:.5px; }
+
+/* v20.3 — hidden FPS overlay (only exists while the diagnostic is open) */
+#verTaps{cursor:default;-webkit-user-select:none;user-select:none}
+#diag{position:fixed;top:8px;left:8px;z-index:9999;direction:ltr;background:rgba(0,0,0,.78);color:#39e07a;font:12px/1.5 ui-monospace,monospace;padding:4px 9px;border-radius:7px;pointer-events:none}
+
+/* v20.3 — the closing action gets its own full-width row */
+#viewer .vopts .ash-grid > .ab:last-child{ grid-column:1 / -1; }
+
+/* v20.3 — reader menu items: readable Arabic, no press animation */
+#viewer .vopts .ash-grid .ab{ font-size:.7rem; padding:12px 2px; border-radius:15px; transition:none; }
+#viewer .vopts .ash-grid .ab i{ font-size:1.26rem; }
+#viewer .vopts .ash-grid .ab:active{ transform:none; background:var(--surface); }
+
+/* v20.3 — no live blur on the bar that is always on screen */
+.nav{ -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+  background:color-mix(in srgb, var(--surface) 97%, transparent) !important; }
+.theme-btn{ -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+  background:color-mix(in srgb, var(--surface) 95%, transparent) !important; }
+
+/* v20.3 — book reader: horizontal swipes reach the reader instead of the scroller */
+.br-body{ touch-action:pan-y; }
+.bread{ touch-action:manipulation; }
+
+/* ===== v20.5: the mushaf is text only — full-bleed page, nothing above it but ⋮ ===== */
+#viewer .vbody{ align-items:stretch !important; }
+#viewer .mpage.txt{
+  width:100% !important; max-width:none !important; margin:0 !important;
+  min-height:100% !important; box-sizing:border-box; border-radius:0 !important;
+  padding:calc(env(safe-area-inset-top,0px) + 42px) 18px calc(62px + env(safe-area-inset-bottom,0px)) !important;
+}
+#viewer .mpage.txt::before{ display:none !important; }
+/* the page as its opening words (no page images any more) */
+.ptile{position:relative;display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;
+  background:linear-gradient(180deg,#FFFBEF,#F3E7CB);border:1px solid rgba(176,138,46,.35);border-radius:10px;
+  padding:10px 8px;min-height:96px;color:#1b1a14}
+.ptile b{font-family:var(--num);font-size:.8rem;color:#8a6d24;font-weight:700}
+.ptile span{font-family:var(--quran);font-size:.84rem;line-height:1.8;text-align:center;opacity:.92}
+/* text you can select and copy with the system menu, tap-a-word still works */
+#viewer .mtext{-webkit-user-select:text !important;user-select:text !important;-webkit-touch-callout:default !important}
+/* the cream page itself, edge to edge — the inner .mtext used to be a floating card */
+#viewer .mpage.txt{ background:linear-gradient(180deg,#FFFBEF,#F7EDD3) !important; }
+#viewer .mtext{ background:none !important; border:0 !important; border-radius:0 !important; box-shadow:none !important; padding:0 !important; }
+#viewer .mtext::before,#viewer .mtext::after{ display:none !important; }
+/* a word is atomic: it may never be split across two lines */
+#viewer .mtext{ overflow-wrap:normal !important; word-break:normal !important; }
+#viewer .mtext .w{ white-space:nowrap; }
+/* ===== v20.5: the bottom bar is solid, no live blur over scrolling content ===== */
+.nav{ -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+/* v20.5: no reveal transition either — the class is applied instantly */
+#main .rev, #main .rev.in, body.enter #main .rev.in{ transition:none !important; animation:none !important; }
+/* long screens: cards below the fold are skipped until they are scrolled to */
+#main .card{ content-visibility:auto; contain-intrinsic-size:auto 240px; }
