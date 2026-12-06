@@ -1,10 +1,11 @@
 """v11 sample: 0-5 s of the new Sakinah film. Flat 2D craft, no 3D, two faces, one palette."""
 import os, sys, math, subprocess
+import os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 W, H = 1080, 1920
-FD = '/downloads/v10/fonts/'
+FD = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts') + '/'
 NASKH = 'NotoNaskhArabic-Bold.ttf'
 CAIRO = 'Cairo.ttf'
 CREAM = (244, 235, 216)
