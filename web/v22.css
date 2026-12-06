@@ -416,3 +416,68 @@ html[dir="rtl"] #nav::after, #nav::after{ left:var(--nl,0px); right:auto; width:
    clearly as the body text, in gold rather than a faded brown. */
 #viewer .mtext .bsm{ color:#8a6d24 !important; }
 [data-theme="night"] #viewer .mtext .bsm,[data-theme="amoled"] #viewer .mtext .bsm{ color:#E3CB93 !important; }
+
+/* ============================================================
+   20.7 — one screen for the adhkar, and a page preview that is a page
+   ============================================================ */
+/* The adhkar screen used to reserve the nav bar twice (104px on .adh-screen) and then
+   another 80px under the button, so a third of the screen was empty while the dhikr
+   itself was squeezed into a scrolling card. Now the card fills everything between the
+   header and the button, and fitAdhkar() sizes the type to that height. */
+.screen.adh-screen{ padding-bottom:0 !important; }
+.adh-screen .adh-scroll{ display:flex; flex-direction:column; padding-bottom:0 !important; }
+.adh-screen .adh-card{ flex:1 1 auto; min-height:0 !important; margin:0; }
+.adh-screen .adh-text{ flex:1 1 auto; min-height:0; }
+.adh-screen .dock{ margin:6px 0 0 !important; }
+
+/* The wird page preview printed the first six words of the page in a white box, which
+   reads as an empty white card with a sliver of text in it. It now holds the whole page
+   set the way a printed page is set, sized to the tile by fitTiles(). */
+.ptile{
+  position:relative; display:flex; flex-direction:column; align-items:stretch;
+  justify-content:flex-start; height:100%; min-height:0; padding:7px 6px 15px;
+  box-sizing:border-box; overflow:hidden; color:#1b1a14;
+  background:linear-gradient(180deg,#FFFBEF,#F6ECCF);
+  border:none; border-radius:0;
+}
+.ptile-tx{
+  flex:1 1 auto; min-height:0; width:100%; overflow:hidden;
+  font-family:var(--quran); font-size:12px; line-height:2.0;
+  text-align:justify; text-align-last:center; color:#1b1a14;
+}
+.ptile-tx .pt-an{ font-family:var(--num); font-style:normal; font-size:.6em; color:#8a6d24; margin:0 .1em; }
+.ptile b{
+  position:absolute; left:0; right:0; bottom:2px; text-align:center;
+  font-family:var(--num); font-size:.58rem; font-weight:700; color:#8a6d24;
+}
+[data-theme="night"] .ptile,[data-theme="amoled"] .ptile{ background:linear-gradient(180deg,#F7EFD9,#E9DCBC); }
+/* v20.7: the adhkar screen has to hold its longest dhikr on a 360x800 phone, so the
+   chrome around the text gives back what it can: the tab row, the meta line, the card
+   padding and the basmala's leading. The type itself is never reduced for this. */
+.adh-screen .seg{ margin-bottom:4px; }
+.adh-screen .adh-meta{ margin:0 4px 4px; }
+.adh-screen .adh-card{ padding:16px 16px 14px; }
+.adh-screen .basmala{ margin-bottom:8px; }
+.adh-screen .dots{ padding-top:6px; }
+/* v20.7: last of the chrome, so a 442-character dhikr fits a 360x800 screen whole. */
+.adh-screen .adh-card{ padding:14px 14px 12px; }
+.adh-screen .adh-note{ padding:8px 10px; line-height:1.7; font-size:.74rem; margin-bottom:6px; }
+.adh-screen .adh-src{ margin-top:6px; }
+.adh-screen .dots{ padding-top:2px; }
+.adh-screen .dock{ padding:4px 10px; }
+.adh-screen .dock .counter{ width:88px; height:88px; margin-top:-16px; }
+.adh-screen .dock .side{ width:42px; height:42px; }
+/* v20.7: the wird card's two meta lines were set in light-card ink, so in night mode
+   «صفحات .. إلى ..» was almost invisible and read as if the progress ring covered it.
+   Both lines now use the night palette, and the ring gets its own fixed column. */
+.ward-ring{ flex:0 0 56px; width:56px; height:56px; }
+.ward-txt{ flex:1 1 auto; min-width:0; padding-inline-end:6px; }
+[data-theme="night"] .ward-txt, [data-theme="amoled"] .ward-txt{ color:#C9D6CF; }
+[data-theme="night"] .ward-txt b, [data-theme="amoled"] .ward-txt b{ color:#F1E7CC; }
+[data-theme="night"] .ward-ring .val, [data-theme="amoled"] .ward-ring .val{ color:#F1E7CC; }
+/* v20.7: the button row gets its gap back under the card, taken from the card's own
+   padding so the dhikr still fits a 360x800 screen. */
+.adh-screen .dock{ margin:10px 0 0 !important; }
+.adh-screen .adh-card{ padding:14px 14px 6px; }
+.adh-screen .basmala{ margin-bottom:6px; }
+.adh-screen .dots{ padding-top:0; }

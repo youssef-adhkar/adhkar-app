@@ -278,13 +278,37 @@
   }
   function imgPath(p) { return ''; }   /* v20.5: page images are gone */
   /* a page shown as its opening words, since there is no page image any more */
+  /* v20.7: this used to print the first six words of the page in a white box, which
+     is what a reader sees as an empty white card with a sliver of text. It now lays
+     out the whole page the way a printed page is set, and fitTiles() sizes it so the
+     text fills the tile. */
   function pgTile(p) {
-    var arr = pageAyahs(p), t = '';
-    for (var i = 0; i < arr.length && t.length < 64; i++) {
-      var w = String(arr[i][2] || '').split(/\s+/).slice(0, 6).join(' ');
-      t += (t ? ' ' : '') + w;
+    var arr = pageAyahs(p), t = '', i;
+    for (i = 0; i < arr.length; i++) {
+      var a = arr[i], tx = String(a[2] || '');
+      if (a[1] === 1 && a[0] !== 1 && a[0] !== 9) tx = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ ' + tx;
+      t += (t ? ' ' : '') + esc(tx) + '<i class="pt-an">' + ar(a[1]) + '</i>';
     }
-    return '<div class="ptile"><b>' + ar(p) + '</b><span>' + esc(t) + '</span></div>';
+    return '<div class="ptile" data-pt="' + p + '"><div class="ptile-tx">' + t + '</div><b>' + ar(p) + '</b></div>';
+  }
+  function fitTiles() {
+    var ts = document.querySelectorAll('#main .ptile .ptile-tx');
+    for (var i = 0; i < ts.length; i++) {
+      var tx = ts[i], h = tx.clientHeight;
+      if (h < 20) continue;
+      var lo = 9, hi = 18, best = lo, k, mid;
+      for (k = 0; k < 10; k++) {
+        mid = (lo + hi) / 2;
+        tx.style.fontSize = mid.toFixed(2) + 'px';
+        if (tx.scrollHeight <= h) { best = mid; lo = mid; } else { hi = mid; }
+      }
+      tx.style.fontSize = Math.max(9, Math.floor(best * 2) / 2) + 'px';
+    }
+  }
+  function fitTilesSoon() {
+    requestAnimationFrame(fitTiles);
+    setTimeout(fitTiles, 160);
+    try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTiles); } catch (e) {}
   }
   function wirdDone() { var a = loadJSON('wird_' + dayKey(), []); return Array.isArray(a) ? a : []; }
   function toggleWird(p) {
@@ -789,6 +813,55 @@
       '</div></div>' + dock;
 
     $('#main').innerHTML = '<div class="screen adh-screen">' + h + '</div>';
+    fitAdhkarSoon();
+  }
+
+  /* v20.7: the adhkar screen is one screen. The dhikr takes every pixel between the
+     header and the button, and the type grows to fill it. It is never made smaller
+     than the 1.24rem it has always had: if a long dhikr still does not fit, that one
+     card scrolls, but that is now the exception instead of the rule. */
+  function fitAdhkar() {
+    var card = document.querySelector('.adh-screen .adh-card');
+    if (!card) return;
+    var tx = card.querySelector('.adh-text');
+    var sc = document.querySelector('.adh-screen .adh-scroll');
+    if (!tx || !sc) return;
+    /* always measure from the filling state, so a second pass is not thrown off by
+       the overflow fallback the first pass may have set */
+    card.style.flex = '';
+    sc.style.overflowY = 'hidden';
+    var cs = getComputedStyle(card);
+    var inner = card.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
+    var others = 0, i;
+    for (i = 0; i < card.children.length; i++) {
+      var ch = card.children[i];
+      if (ch === tx) continue;
+      var r = ch.getBoundingClientRect(), s2 = getComputedStyle(ch);
+      others += r.height + (parseFloat(s2.marginTop) || 0) + (parseFloat(s2.marginBottom) || 0);
+    }
+    var avail = Math.max(40, inner - others - 6);
+    var prevFlex = tx.style.flex;
+    tx.style.flex = '0 0 auto';
+    var lo = 1.24, hi = 1.9, best = lo, k, mid;
+    for (k = 0; k < 10; k++) {
+      mid = (lo + hi) / 2;
+      tx.style.fontSize = mid.toFixed(3) + 'rem';
+      if (tx.scrollHeight <= avail) { best = mid; lo = mid; } else { hi = mid; }
+    }
+    tx.style.fontSize = best.toFixed(2) + 'rem';
+    tx.style.flex = prevFlex || '';
+    if (tx.scrollHeight > avail + 2) {
+      /* even 1.24rem is too much for this card: let the card take its natural height
+         and let the screen scroll it, rather than clipping the dhikr */
+      card.style.flex = '0 0 auto';
+      tx.style.flex = '0 0 auto';
+      sc.style.overflowY = 'auto';
+    }
+  }
+  function fitAdhkarSoon() {
+    requestAnimationFrame(fitAdhkar);
+    setTimeout(fitAdhkar, 140);
+    try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAdhkar); } catch (e) {}
   }
 
   function positionSeg() {
@@ -984,6 +1057,7 @@
     h = lastPageCard() + h + quranSearchCard() + memReviewCard() + marksCard() + surahIndexCard();
     $('#main').innerHTML = '<div class="screen">' + h + '</div>';
     paintQuranSearch();
+    fitTilesSoon();
   }
 
   function marksList() { return loadJSON('marks', []); }
@@ -4995,7 +5069,11 @@
       if (an.length) h = Math.max(h, an[an.length - 1].getBoundingClientRect().bottom - top);
       return h;
     }
-    var hi = Math.min(3.0, Math.max(1.45, base) * 2.0), lo = 1.0625, best = lo, i, mid;
+    /* v20.7: the floor used to be 1.0625rem. On a 430x980 test window that is
+       enough; on a real phone (360x800) pages 17 and 293 could not fit even at
+       the floor, fitMushaf gave up and set overflow-y:auto, and the reader
+       scrolled. The page must fit the screen, so the search may go smaller. */
+    var hi = Math.min(3.0, Math.max(1.45, base) * 2.0), lo = 0.70, best = lo, i, mid;
     var ov = body.style.overflow;
     body.style.overflow = 'visible';
     for (i = 0; i < 14; i++) {
@@ -5014,7 +5092,7 @@
     for (var sd = 0; sd < 6; sd++) {
       m.style.setProperty('font-size', best.toFixed(2) + 'rem', 'important');
       if (used() <= box - 4) break;
-      best = Math.max(1.0625, best - 0.05);
+      best = Math.max(0.70, best - 0.05);
     }
     var fsPx = best * 16, slackPx = box - used();
     var nLines = Math.max(1, Math.round(used() / (fsPx * lh)));
@@ -7386,6 +7464,7 @@
     im.onerror = function () { cb(''); };
     im.src = cardUrl;
   }
+  var v17wdT = 0;
   function v17nativeVideo(p, a, url) {
     var n = native();
     if (!n || !n.makeAyahVideo) { toast('مشاركة الفيديو غير متاحة على هذا الجهاز'); return; }
@@ -7401,7 +7480,14 @@
     v17compose(card, function (png) {
       if (!png) { toast('تعذّر تجهيز الصورة'); return; }
       try { toast('نجهّز الفيديو…'); n.makeAyahVideo(png, 'ayah-' + p + '-' + a, au); }
-      catch (e) { toast('تعذّر تجهيز الفيديو'); }
+      catch (e) { toast('تعذّر تجهيز الفيديو'); return; }
+      /* v20.7: makeAyahVideo has no callback at all, so a failure inside it was silent.
+         If nothing has happened by now, say so in Arabic instead of leaving him looking
+         at a still screen. */
+      clearTimeout(v17wdT);
+      v17wdT = setTimeout(function () {
+        toast('لو مظهرش اختيار المشاركة، يبقى الجهاز ما قدرش يجهّز الفيديو — جرّب «شارك صورة» أو قلّل عدد الآيات');
+      }, 20000);
     });
   }
   V17.shareSync = function (p, a) {
@@ -7415,6 +7501,9 @@
         return;
       }
       if (!window.VideoEncoder || !window.AudioEncoder || !window.VideoFrame || !window.AudioData || !(window.OfflineAudioContext || window.webkitOfflineAudioContext)) {
+        /* v20.7: this branch used to hand over in silence, which is what «مفيش حاجة
+           بتحصل» looks like from the reader's side */
+        toast('جهازك ما بيدعمش التصدير السريع — بنجهّز الفيديو بطريقة أبطأ');
         v17nativeVideo(p, a, url);
         return;
       }
@@ -7462,7 +7551,12 @@
             });
           });
         });
-      }).catch(function (e) { v17nativeVideo(p, a, url); });
+      }).catch(function (e) {
+        /* v20.7: never swallow the reason */
+        var why = (e && e.message) ? String(e.message).slice(0, 60) : 'خطأ غير معروف';
+        toast('تعذّر تجهيز الفيديو في المتصفح (' + why + ') — بنجرب طريقة الجهاز');
+        v17nativeVideo(p, a, url);
+      });
     });
   };
 

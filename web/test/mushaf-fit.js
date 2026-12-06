@@ -12,6 +12,15 @@
  * recorded values. A geometry change that reflows a page fails here instead of
  * needing a human to eyeball a screenshot.
  *
+ * Two viewports are checked, and both matter:
+ *   430x980  the recorded baseline: fitted font size, printed line count, footer, box.
+ *   360x800  what a 1080x2400 phone actually gives a WebView. The baseline cannot cover
+ *            it, so the rule there is simpler and absolute: no page may overflow its box
+ *            and no page may scroll. v20.6 passed at 430x980 and scrolled on the phone
+ *            because fitMushaf's smallest allowed size was too big to fit a narrow
+ *            screen; the page gave up and set overflow-y:auto. Never again: a fit that
+ *            only works at one width is not a fit.
+ *
  *   node test/mushaf-fit.js            compare against the baseline
  *   node test/mushaf-fit.js --write    record the current values as baseline
  *
@@ -76,8 +85,32 @@ function serve() {
         footerH: pn.offsetHeight, bodyH: body.clientHeight });
     })()`));
   }
+  /* ---- narrow phone: the page must fit and must not scroll ---- */
+  const narrow = {};
+  await send('Emulation.setDeviceMetricsOverride', { width:360, height:800, deviceScaleFactor:1, mobile:true });
+  await send('Page.navigate', { url:'http://127.0.0.1:'+PORT+'/index.html' }); await sleep(3800);
+  await ev("(function(){try{App.remClose()}catch(e){}var r=document.getElementById('rem');if(r)r.style.display='none';var s=document.createElement('style');s.textContent='*{animation:none!important;transition:none!important}';document.head.appendChild(s);return 1})()");
+  for (const p of PAGES) {
+    await ev("(function(){App.go('mushaf');App.openPage("+p+");return 1})()");
+    await sleep(2200);
+    narrow[p] = JSON.parse(await ev(`(function(){
+      var mt=document.querySelector('#viewer .mtext'), body=document.querySelector('#viewer .mpbody');
+      var ws=body.querySelectorAll('.w'), an=body.querySelectorAll('.an'), top=body.getBoundingClientRect().top, last=0;
+      if(ws.length) last=ws[ws.length-1].getBoundingClientRect().bottom-top;
+      if(an.length) last=Math.max(last, an[an.length-1].getBoundingClientRect().bottom-top);
+      return JSON.stringify({ fs: parseFloat(getComputedStyle(mt).fontSize), box: body.clientHeight,
+        used: Math.round(last), scrolls: body.scrollHeight > body.clientHeight + 1 || body.style.overflowY === 'auto' });
+    })()`));
+  }
   ws.close(); ch.kill(); srv.close();
   try { fs.rmSync(DIR, { recursive:true, force:true }); } catch (e) {}
+
+  let narrowBad = 0;
+  for (const p of PAGES) {
+    const n = narrow[p];
+    if (!n || n.scrolls) { narrowBad++; console.log('FAIL 360x800 page ' + p + ': ' + JSON.stringify(n) + ' (the page must fit the screen)'); }
+    else console.log('ok   360x800 page ' + p + ': ' + JSON.stringify(n));
+  }
 
   if (process.argv.includes('--write')) {
     fs.writeFileSync(BASE, JSON.stringify(got, null, 1) + '\n');
@@ -96,6 +129,7 @@ function serve() {
     else console.log('ok   page ' + p + ': ' + JSON.stringify(b));
   }
   if (bad) { console.log('\n' + bad + ' page(s) reflowed. The printed line count is part of the product: fix the geometry, do not update the baseline.'); process.exit(1); }
-  console.log('\nall ' + PAGES.length + ' pages match the baseline');
+  if (narrowBad) { console.log('\n' + narrowBad + ' page(s) do not fit a 360x800 screen. The page must fit the screen with nothing to scroll.'); process.exit(1); }
+  console.log('\nall ' + PAGES.length + ' pages match the baseline, and all ' + PAGES.length + ' fit 360x800 with no scroll');
   process.exit(0);
 })();
