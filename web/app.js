@@ -1273,7 +1273,7 @@
   function copyText(t) {
     var n = native();
     if (n) { try { n.copyText(t); toast('تم النسخ'); return; } catch (e) {} }
-    try { navigator.clipboard.writeText(t); toast('تم النسخ'); } catch (e) { toast('النسخ غير متاح'); }
+    try { navigator.clipboard.writeText(t); toast('تم النسخ'); } catch (e) { toast('تعذّر النسخ'); }
   }
 
   function wordAt(p, a, i) {
@@ -1876,7 +1876,7 @@
   }
   function compassOn() {
     var n = native();
-    if (n && n.compass) { try { n.compass(true); toast('البوصلة شغالة — حرّك الهاتف'); } catch (e) { toast('البوصلة غير متاحة'); } }
+    if (n && n.compass) { try { n.compass(true); toast('البوصلة شغالة — حرّك الهاتف'); } catch (e) { toast('البوصلة تحتاج تطبيق الجوال'); } }
     else toast('البوصلة تحتاج جهاز أندرويد');
   }
   function setHeading(d) {
@@ -2477,9 +2477,9 @@
   function toggleHC() { store('hc', load('hc', '0') === '1' ? '0' : '1'); applyHC(); renderSettings(); }
 
   function setTheme(p) { store('theme', p); applyTheme(); renderSettings(); toast(p === 'auto' ? 'تلقائي' : p === 'day' ? 'وضع النهار' : (p === 'amoled' ? 'الأسود الكامل' : 'وضع الليل')); }
-  function testNotify() { var n = native(); if (n) { try { n.testNotification(); toast('تم إرسال إشعار تجريبي'); } catch (e) {} } else if (window.Notification) { Notification.requestPermission().then(function (r) { if (r === 'granted') new Notification('Sakinah', { body: 'هذا إشعار تجريبي' }); else toast('الإشعارات غير مسموحة'); }); } else toast('غير متاح هنا'); }
-  function openNotifySettings() { var n = native(); if (n) { try { n.openNotificationSettings(); } catch (e) {} } else toast('من إعدادات المتصفح'); }
-  function openBattery() { var n = native(); if (n) { try { n.openBatterySettings(); } catch (e) {} } else toast('غير متاح هنا'); }
+  function testNotify() { var n = native(); if (n) { try { n.testNotification(); toast('تم إرسال إشعار تجريبي'); } catch (e) {} } else if (window.Notification) { Notification.requestPermission().then(function (r) { if (r === 'granted') new Notification('Sakinah', { body: 'هذا إشعار تجريبي' }); else toast('الإشعارات غير مسموحة'); }); } else toast('الإشعارات تحتاج تطبيق الجوال'); }
+  function openNotifySettings() { var n = native(); if (n) { try { n.openNotificationSettings(); } catch (e) {} } else toast('إعدادات الإشعارات في تطبيق الجوال'); }
+  function openBattery() { var n = native(); if (n) { try { n.openBatterySettings(); } catch (e) {} } else toast('الإشعارات تحتاج تطبيق الجوال'); }
 
   /* ---------------- boot ---------------- */
   var _navStack = [];
@@ -2572,9 +2572,9 @@
   /* ================= v9: onboarding / permissions ================= */
   var PERM_ROWS = [
     { k: 'notif', t: 'الإشعارات', d: 'لتنبيهك بمواقيت الصلاة والأذكار والورد. بدونها لن تصلك التنبيهات.' },
-    { k: 'exact', t: 'التنبيهات الدقيقة', d: 'تخلي الأذان يشتغل في وقته بالثانية، حتى لو التليفون نايم أو موفّر طاقة.' },
+    { k: 'exact', t: 'التنبيهات الدقيقة', d: 'تجعل الأذان يعمل في وقته بالثانية، حتى لو كان الهاتف نائمًا أو موفّرًا للطاقة.' },
     { k: 'fullscreen', t: 'شاشة الأذان الكاملة', d: 'تفتح شاشة الأذان بالمسجد فوق أي تطبيق وقت الأذان.' },
-    { k: 'battery', t: 'استثناء من توفير الطاقة', d: 'تمنع النظام من قتل التطبيق، فيفضل شغّال ويجيب المواعيد بدقة.' },
+    { k: 'battery', t: 'استثناء من توفير الطاقة', d: 'تمنع النظام من إيقاف التطبيق، فيبقى يعمل ويأتي بالمواعيد بدقة.' },
     { k: 'location', t: 'الموقع', d: 'يحسب مواقيت الصلاة على مكانك بالظبط بدل القاهرة.' },
     { k: 'overlay', t: 'الظهور فوق التطبيقات', d: 'اختياري: يساعد شاشة الأذان تظهر فوق أي شاشة.' }
   ];
@@ -5265,7 +5265,7 @@
     var n = native();
     if (n && n.shareImageAudio) { try { n.shareImageAudio(url, 'ayah-' + a[0] + '-' + a[1], au); toast('جاري تجهيز الصورة والصوت…'); return; } catch (e) {} }
     if (n && n.shareImage) { try { n.shareImage(url, 'ayah-' + a[0] + '-' + a[1]); toast('الصوت غير مدعوم هنا، وأُرسلت الصورة'); return; } catch (e) {} }
-    toast('المشاركة غير متاحة');
+    toast('تعذّرت المشاركة');
   };
 
   /* ---------- 5) new share artwork ---------- */
@@ -5762,7 +5762,7 @@
     if (!url) { toast('تعذّر تجهيز الصورة'); return; }
     if (n && n.makeAyahVideo) { try { toast('نجهّز الفيديو…'); n.makeAyahVideo(url, 'ayah-' + SY.s + '-' + SY.a, SY.url); return; } catch (e) {} }
     if (n && n.shareImage) { try { n.shareImage(url, 'ayah-' + SY.s + '-' + SY.a); return; } catch (e) {} }
-    toast('المشاركة غير متاحة');
+    toast('تعذّرت المشاركة');
   }
   /* ---- 3) صفحة الكتب ---- */
   var BK = { q: '', cat: 'الكل' };
@@ -7407,7 +7407,7 @@
     toast('نجهّز الفيديو…');
     v17segs(function (segs, url) {
       if (!segs || !url) {
-        toast('توقيتات الكلمات غير متاحة مع ' + r.n + ' — هنجهّز الفيديو بالصوت');
+        toast('توقيتات الكلمات غير متاحة مع ' + r.n + ' — سنُجهّز الفيديو بالصوت');
         v17nativeVideo(p, a, SY.url);
         return;
       }
