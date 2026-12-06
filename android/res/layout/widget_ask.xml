@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout android:gravity="center" android:orientation="vertical" android:id="@id/wa_root" android:background="@drawable/widget_bg" android:padding="12.0dip" android:layout_width="fill_parent" android:layout_height="fill_parent"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <TextView android:textSize="24.0sp" android:textStyle="bold" android:textColor="#ffe3c575" android:gravity="center" android:id="@id/wa_q" android:layout_width="fill_parent" android:layout_height="wrap_content" android:text="صليت؟" android:maxLines="1" />
+    <TextView android:textSize="13.0sp" android:textColor="#ffffffff" android:gravity="center" android:id="@id/wa_p" android:layout_width="fill_parent" android:layout_height="wrap_content" android:text="الظهر · ١٢:٠٠" android:maxLines="1" />
+    <TextView android:textSize="10.0sp" android:textColor="#ffe9dcbe" android:gravity="center" android:id="@id/wa_l" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="4.0dip" android:text="اضغط لتسجيل صلاتك" android:maxLines="2" />
+</LinearLayout>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item type="id" name="w_dhikr" />
+    <item type="id" name="w_left" />
+    <item type="id" name="w_name" />
+    <item type="id" name="w_root" />
+    <item type="id" name="w_time" />
+    <item type="id" name="wa_l" />
+    <item type="id" name="wa_p" />
+    <item type="id" name="wa_q" />
+    <item type="id" name="wa_root" />
+    <item type="id" name="wh_head" />
+    <item type="id" name="wh_ref" />
+    <item type="id" name="wh_root" />
+    <item type="id" name="wh_text" />
+    <item type="id" name="wl_ayah" />
+    <item type="id" name="wl_next" />
+    <item type="id" name="wl_ref" />
+    <item type="id" name="wl_root" />
+    <item type="id" name="wl_wird" />
+</resources>

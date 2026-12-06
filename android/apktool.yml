@@ -1,0 +1,33 @@
+version: 2.11.1
+apkFileName: v205.apk
+isFrameworkApk: false
+usesFramework:
+  ids:
+  - 1
+  tag: null
+sdkInfo:
+  minSdkVersion: 24
+  targetSdkVersion: 34
+packageInfo:
+  forcedPackageId: 127
+  renameManifestPackage: null
+versionInfo:
+  versionCode: 48
+  versionName: 20.5
+sharedLibrary: false
+sparseResources: false
+compactEntries: false
+doNotCompress:
+- arsc
+- ogg
+- png
+- assets/fonts/amiri-400.woff2
+- assets/fonts/amiri-700.woff2
+- assets/fonts/amiriquran-ar.woff2
+- assets/fonts/amiriquran-la.woff2
+- assets/fonts/cairo-var.woff2
+- assets/fonts/elmessiri-ar.woff2
+- assets/fonts/elmessiri-la.woff2
+- assets/fonts/quran-naskh.woff2
+- assets/fonts/reemkufi-ar.woff2
+- assets/fonts/reemkufi-la.woff2
