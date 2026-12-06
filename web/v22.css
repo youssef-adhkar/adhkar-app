@@ -410,3 +410,9 @@ html[dir="rtl"] #nav::after, #nav::after{ left:var(--nl,0px); right:auto; width:
   box-shadow:inset 0 0 0 2.5px rgba(12,24,19,1), inset 0 0 0 3.5px rgba(201,162,74,.30),
              inset 0 0 0 6px rgba(201,162,74,.14), 0 0 0 1px rgba(201,162,74,.14);
 }
+
+/* the basmala was the dimmest line on the page, and in the night theme it was
+   dark maroon on dark green. It is a line of the Quran: it reads at least as
+   clearly as the body text, in gold rather than a faded brown. */
+#viewer .mtext .bsm{ color:#8a6d24 !important; }
+[data-theme="night"] #viewer .mtext .bsm,[data-theme="amoled"] #viewer .mtext .bsm{ color:#E3CB93 !important; }
