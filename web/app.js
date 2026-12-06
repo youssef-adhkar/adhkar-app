@@ -540,6 +540,10 @@
       m.scrollTop = 0;
       m.className = (S.screen === 'adhkar') ? 'has-dock' : '';
       m.setAttribute('data-sc', S.screen || 'home');
+      /* v20.8: the recitation bar does not belong on the adhkar screen. It sat over the
+         dhikr card and read as something left behind. The recitation keeps playing and
+         the media notification keeps the controls. */
+      document.body.classList.toggle('on-adh', S.screen === 'adhkar');
     }
     /* v20.5: no arabize pass here — the MutationObserver above already arabizes whatever is
        added to the DOM, so walking the fresh screen again was the same work twice. */
@@ -2313,6 +2317,11 @@
       '<button class="' + (fs === '1.12' ? 'on' : '') + '" onclick="App.setFont(1.12)">كبير</button>' +
       '<button class="' + (fs === '1.25' ? 'on' : '') + '" onclick="App.setFont(1.25)">أكبر</button>' +
       '<span class="ind"></span></div><div class="muted" style="margin-top:10px">يغيّر حجم كل نصوص التطبيق.</div></div>';
+
+    h += '<div class="card"><div class="card-head"><h2>فحص دعم تصدير الفيديو</h2></div>' +
+      '<div class="muted">يفحص هل جهازك يستطيع تجهيز الفيديو داخل التطبيق. لا ينتج أي فيديو ولا يرسل شيئًا.</div>' +
+      '<button class="btn btn-ghost" style="margin-top:10px" onclick="App.vpProbe()">افحص الآن</button>' +
+      '<div class="muted" id="vpProbeOut" style="margin-top:10px;direction:rtl"></div></div>';
 
     h += '<div class="card"><div class="card-head"><h2>الإشعارات</h2></div>' +
       row('prayer', 'تنبيه عند الأذان', 'خمس صلوات في مواعيدها') +
@@ -4608,9 +4617,9 @@
   };
   function aaPaint() {
     var d = document.getElementById('aaPanel'); if (!d) return;
-    var pp = load('paper', 'cream'), h = '<div class="aa-row"><span>حجم الخط</span><div><button onclick="App.fontStep(-1)">−</button><button onclick="App.fontStep(1)">+</button></div></div>' +
-      '<div class="aa-row"><span>المسافة بين السطور</span><div><button onclick="App.spaceStep(-1)">−</button><button onclick="App.spaceStep(1)">+</button></div></div>' +
-      '<div class="aa-row"><span>ورقة المصحف</span></div><div class="aa-papers">';
+    /* v20.8: the font-size and line-spacing rows are gone. The page fits the screen on its own
+       (that was the point of 20.7) so the two controls changed a number and nothing on screen. */
+    var pp = load('paper', 'cream'), h = '<div class="aa-row"><span>ورقة المصحف</span></div><div class="aa-papers">';
     for (var i = 0; i < PAPERS.length; i++) h += '<button class="pp pp-' + PAPERS[i][0] + (pp === PAPERS[i][0] ? ' on' : '') + '" onclick="App.setPaper(\'' + PAPERS[i][0] + '\')">' + PAPERS[i][1] + '</button>';
     d.innerHTML = '<div class="aa-in">' + h + '</div><button class="aa-x" onclick="App.aaClose()">تم</button>';
   }
@@ -4965,8 +4974,6 @@
     var c = v13el('div', 'card', '<div class="card-head"><h2>ألوان وخطوط</h2></div>' +
       '<div class="muted" style="margin-bottom:6px">لون التطبيق</div><div class="accs">' + sw + '</div>' +
       '<div class="muted" style="margin:12px 0 6px">ورقة المصحف النصي</div><div class="aa-papers">' + pap + '</div>' +
-      '<div class="aa-row"><span>حجم خط المصحف</span><div><button onclick="App.fontStep(-1)">A−</button><button onclick="App.fontStep(1)">A+</button></div></div>' +
-      '<div class="aa-row"><span>المسافة بين السطور</span><div><button onclick="App.spaceStep(-1)">−</button><button onclick="App.spaceStep(1)">+</button></div></div>' +
       '<div class="set-row"><div><div class="t">وضع ليلي تلقائي بعد المغرب</div><div class="d">في وضع «تلقائي»: ليلي من المغرب حتى الفجر بدل ساعات ثابتة</div></div><button class="sw' + (an ? ' on' : '') + '" onclick="App.autoNight()"></button></div>');
     var d = v13el('div', 'card', '<div class="card-head"><h2>آية اليوم</h2></div><div class="muted" style="margin-bottom:8px">إشعار يومي بآية مع تفسير مختصر من الميسر.</div>' +
       '<div class="hz-row"><button type="button" class="tin" id="ayT" value="' + ayT + '" data-v="' + ayT + '" onclick="App.pickTime(\'ayT\')">' + tinFmt(ayT) + '</button><button class="btn btn-primary" onclick="App.ayahNotif(1)">' + (ayOn ? 'حدّث' : 'فعّل') + '</button>' + (ayOn ? '<button class="btn btn-ghost" onclick="App.ayahNotif(0)">إيقاف</button>' : '') + '</div>');
@@ -7329,8 +7336,9 @@
     });
   }
 
-  function v17encAudio(ab) {
-    var SR = 48000, FR = 960, cfg = { codec: 'opus', sampleRate: SR, numberOfChannels: 2, bitrate: 64000 };
+  function v17encAudio(ab, aopt) {
+    var SR = 48000, FR = (aopt && aopt.delta) || 960;
+    var cfg = { codec: (aopt && aopt.codec) || 'opus', sampleRate: SR, numberOfChannels: 2, bitrate: (aopt && aopt.bitrate) || 64000 };
     return AudioEncoder.isConfigSupported(cfg).then(function (s) {
       if (!s || !s.supported) return null;
       return new Promise(function (res, rej) {
@@ -8239,6 +8247,10 @@
     document.getElementById('vpPlay').onclick = vpToggle;
     document.getElementById('vpPrev').onclick = function () { vpGo(VP.i - 1); };
     document.getElementById('vpNext').onclick = function () { vpGo(VP.i + 1); };
+    /* the frame is drawn and encoded in the page (vpExportClip), but the container it
+       writes is webm. A share that lands in WhatsApp as a file that does not open is
+       worse than a button that does nothing, so the button stays on the native mp4
+       encoder until the in-page path can produce mp4. */
     document.getElementById('vpShare').onclick = v19Export;
     vpPaint();
     vpPlay(0);
@@ -8373,6 +8385,655 @@
     try { n.makeAyahVideoAnim(JSON.stringify(d), nm, W, H, VS.dur ? VS.dur * 1000 : 0); }
     catch (e) { VP.busy = false; if (bs) bs.classList.remove('on'); toast('تعذّر تجهيز الفيديو'); }
   }
+
+  /* ================= v20.8: the frame that leaves the phone ================= */
+  /* The preview screen is not the product. What he shares is a poster: the ayah large
+     and centred and sized to the frame, the surah name above it, the reciter under it
+     small and quiet, the wordmark small at the top edge, and the word highlight walking
+     through as it plays. Nothing that belongs to the app's chrome goes in the frame.
+     1080x1920, 60fps, encoded here in the page.
+     The background, the frame, the logo, the surah, the reciter and the progress track
+     never change during a clip, so they are drawn once into a second canvas and every
+     frame starts as a blit of that. Only the words and the progress fill are redrawn. */
+  var VPST = { pad: 64 };
+
+  function vpStar(ctx, cx, cy, size, color) {
+    var pth = new Path2D('M24 3l6.2 12.6L44 18l-9.6 9.4 2.3 13.6L24 34.6 11.3 41l2.3-13.6L4 18l13.8-2.4z');
+    ctx.save();
+    ctx.translate(cx - size / 2, cy - size / 2);
+    ctx.scale(size / 48, size / 48);
+    ctx.strokeStyle = color; ctx.lineWidth = 2.6; ctx.lineJoin = 'round';
+    ctx.stroke(pth);
+    ctx.beginPath(); ctx.arc(24, 24, 6.2, 0, 7); ctx.fillStyle = color; ctx.fill();
+    ctx.restore();
+  }
+
+  /* Words that only carry meaning with the word after them. A line must never end on
+     one of these: a bare «لَا» at the end of a line reads as a word on its own, and in
+     a Quran frame that is simply wrong. Diacritics are stripped before the test. */
+  var VPPART = { 'لا': 1, 'ما': 1, 'من': 1, 'في': 1, 'و': 1, 'ب': 1, 'ل': 1, 'عن': 1,
+    'أن': 1, 'ان': 1, 'إن': 1, 'قد': 1, 'لم': 1, 'لن': 1, 'بل': 1, 'أو': 1, 'او': 1,
+    'ثم': 1, 'هل': 1, 'ولا': 1, 'وما': 1, 'ومن': 1, 'وفي': 1 };
+  function vpIsPart(w) {
+    var t = String(w || '').replace(/[\u064B-\u0652\u0670\u06D6-\u06ED\u0640]/g, '').trim();
+    return !!VPPART[t];
+  }
+
+  /* wraps words into lines for the current font.
+     Greedy fill chose breaks by width alone and put «لَا» at the end of a line. So:
+     fill by width, but when the break would leave a particle at the end of the line,
+     pull that particle down to start the next one. Fewer, wider lines fall out of it. */
+  function vpWrap(ctx, words, maxW) {
+    var lines = [], cur = [], curW = 0, sp = ctx.measureText(' ').width, i, q;
+    function sum(items) {
+      var s = 0;
+      for (var m = 0; m < items.length; m++) s += (m ? sp : 0) + items[m].w;
+      return s;
+    }
+    function flush() { if (cur.length) { lines.push({ items: cur, w: curW }); cur = []; curW = 0; } }
+    for (i = 0; i < words.length; i++) {
+      var w = ctx.measureText(words[i]).width;
+      if (cur.length && curW + sp + w > maxW) {
+        if (cur.length > 1 && vpIsPart(words[cur[cur.length - 1].i])) {
+          var last = cur.pop();
+          curW = sum(cur);
+          flush();
+          cur.push({ i: last.i, w: last.w, x: 0 });
+          curW = last.w;
+        } else {
+          flush();
+        }
+      }
+      cur.push({ i: i, w: w, x: curW });
+      curW += (cur.length > 1 ? sp : 0) + w;
+    }
+    flush();
+    var widest = 0;
+    for (q = 0; q < lines.length; q++) if (lines[q].w > widest) widest = lines[q].w;
+    return { lines: lines, widest: widest, sp: sp };
+  }
+
+  /* Same number of lines as the fill chose, but the breaks placed so the lines are as
+     even as they can be (least sum of squared slack). Fill alone left «لِّلْمُتَّقِينَ»
+     alone on the last line; this pulls the block back into balance without ever
+     breaking the particle rule or going wider than the box. */
+  function vpBalance(ctx, words, maxW, L) {
+    var n = words.length, w = [], i, j, k, q, sp = ctx.measureText(' ').width;
+    for (i = 0; i < n; i++) w[i] = ctx.measureText(words[i]).width;
+    function lw(a, b) { var s = 0; for (q = a; q <= b; q++) s += w[q] + (q > a ? sp : 0); return s; }
+    var INF = 1e9, cost = [], prev = [];
+    for (k = 0; k <= L; k++) {
+      cost[k] = []; prev[k] = [];
+      for (j = 0; j <= n; j++) { cost[k][j] = INF; prev[k][j] = -1; }
+    }
+    cost[0][0] = 0;
+    for (k = 1; k <= L; k++) for (j = 1; j <= n; j++) for (i = 0; i < j; i++) {
+      if (cost[k - 1][i] >= INF) continue;
+      if (j < n && vpIsPart(words[j - 1])) continue;
+      var W2 = lw(i, j - 1);
+      if (W2 > maxW) continue;
+      var c = cost[k - 1][i] + (maxW - W2) * (maxW - W2);
+      if (c < cost[k][j]) { cost[k][j] = c; prev[k][j] = i; }
+    }
+    var bk = -1, bc = INF;
+    for (k = 1; k <= L; k++) if (cost[k][n] < bc) { bc = cost[k][n]; bk = k; }
+    if (bk < 0) return null;
+    var segs = [], e = n;
+    while (bk > 0) { var st = prev[bk][e]; segs.unshift([st, e - 1]); e = st; bk--; }
+    return segs;
+  }
+  function vpLines(words, segs, ctx) {
+    var lines = [], widest = 0, sp = ctx.measureText(' ').width, q, i;
+    for (q = 0; q < segs.length; q++) {
+      var a = segs[q][0], b = segs[q][1], items = [], x = 0, lw2 = 0;
+      for (i = a; i <= b; i++) {
+        var ww = ctx.measureText(words[i]).width;
+        items.push({ i: i, w: ww, x: lw2 }); lw2 += (i > a ? sp : 0) + ww;
+      }
+      lines.push({ items: items, w: lw2 });
+      if (lw2 > widest) widest = lw2;
+    }
+    return { lines: lines, widest: widest, sp: sp };
+  }
+
+  /* draws everything that never moves, and returns the geometry the frames need */
+  function vpBase(bc, W, H, d, seg, words, theme) {
+    var ctx = bc.getContext('2d', { alpha: false });
+    var night = theme !== 'day';
+    var bg1 = night ? '#0b1713' : '#f6efdd', bg2 = night ? '#1d3d33' : '#e8dcc0';
+    var ink = night ? '#F2E9D2' : '#1b1a14', gold = '#D8B463', gold2 = night ? '#C9A24A' : '#8A6D24';
+    var quiet = night ? 'rgba(242,233,210,.62)' : 'rgba(27,26,20,.58)';
+    var U = H / 1920;
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, bg1); g.addColorStop(1, bg2);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    var rg = ctx.createRadialGradient(W / 2, H * 0.42, 40, W / 2, H * 0.42, H * 0.55);
+    rg.addColorStop(0, night ? 'rgba(216,180,99,.11)' : 'rgba(176,138,46,.10)');
+    rg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+
+    var ins = Math.round(46 * U);
+    ctx.strokeStyle = night ? 'rgba(216,180,99,.34)' : 'rgba(160,124,40,.40)';
+    ctx.lineWidth = Math.max(1.2, 2.4 * U);
+    ctx.strokeRect(ins, ins, W - ins * 2, H - ins * 2);
+    ctx.strokeStyle = night ? 'rgba(216,180,99,.14)' : 'rgba(160,124,40,.18)';
+    ctx.lineWidth = Math.max(0.8, 1.2 * U);
+    var ins2 = ins + Math.round(12 * U);
+    ctx.strokeRect(ins2, ins2, W - ins2 * 2, H - ins2 * 2);
+
+    /* the wordmark: small, at the top edge, never competing with the ayah */
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    var markY = ins + Math.round(86 * U);
+    vpStar(ctx, W / 2, markY, Math.round(42 * U), gold);
+    ctx.font = '600 ' + Math.round(28 * U) + 'px Georgia, "Times New Roman", serif';
+    ctx.fillStyle = gold2;
+    ctx.fillText('S A K I N A H', W / 2, markY + Math.round(46 * U));
+
+    ctx.font = '700 ' + Math.round(50 * U) + 'px Cairo, sans-serif';
+    ctx.fillStyle = ink;
+    ctx.fillText(d.surah || '', W / 2, ins + Math.round(250 * U));
+
+    /* the ayah, sized to the frame */
+    var boxW = W - VPST.pad * 2 - 40, boxH = H * 0.44, top = H * 0.26;
+    var fam = '"QuranCard","Amiri Quran","Quran Naskh",serif';
+    var lo = 24, hi = 150 * U + 40, best = lo, k, mid, lay = null, lh = 1;
+    for (k = 0; k < 13; k++) {
+      mid = (lo + hi) / 2;
+      ctx.font = '700 ' + mid.toFixed(1) + 'px ' + fam;
+      lay = vpWrap(ctx, words, boxW);
+      lh = mid * 2.0;
+      if (lay.widest <= boxW && lay.lines.length * lh <= boxH) { best = mid; lo = mid; } else { hi = mid; }
+    }
+    ctx.font = '700 ' + best.toFixed(1) + 'px ' + fam;
+    lay = vpWrap(ctx, words, boxW);
+    var bal = vpBalance(ctx, words, boxW, lay.lines.length);
+    if (bal && bal.length) lay = vpLines(words, bal, ctx);
+    lh = best * 2.0;
+    var blockH = lay.lines.length * lh;
+    /* optically centred: equal air above the first line and below the last one,
+       measured from the surah name down to the ring, not from a fixed box */
+    var areaTop = ins + Math.round(250 * U) + Math.round(78 * U);
+    var areaBot = top + boxH + Math.round(70 * U) - Math.round(38 * U) - Math.round(56 * U);
+    var y0 = areaTop + Math.max(0, (areaBot - areaTop - blockH) / 2) + lh * 0.5;
+
+    /* the ayah number in a thin ring, under the text */
+    var ny = top + boxH + Math.round(70 * U);
+    ctx.beginPath(); ctx.arc(W / 2, ny, Math.round(38 * U), 0, 7);
+    ctx.strokeStyle = night ? 'rgba(216,180,99,.55)' : 'rgba(160,124,40,.55)';
+    ctx.lineWidth = Math.max(1.2, 2.2 * U); ctx.stroke();
+    ctx.font = '700 ' + Math.round(28 * U) + 'px Cairo, sans-serif'; ctx.fillStyle = gold2;
+    ctx.fillText(seg.label || '', W / 2, ny + Math.round(2 * U));
+
+    /* the reciter, one quiet line */
+    ctx.font = '500 ' + Math.round(30 * U) + 'px Cairo, sans-serif'; ctx.fillStyle = quiet;
+    ctx.fillText('تلاوة ' + (d.reciter || ''), W / 2, H - Math.round(232 * U));
+
+    /* the progress track */
+    var px = W / 2 - 320 * U, pw = 640 * U, py = H - Math.round(168 * U);
+    ctx.strokeStyle = night ? 'rgba(216,180,99,.18)' : 'rgba(160,124,40,.20)';
+    ctx.lineWidth = Math.max(1.5, 3 * U);
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + pw, py); ctx.stroke();
+
+    return { lay: lay, fs: best, lh: lh, y0: y0, px: px, pw: pw, py: py,
+      gold: gold, ink: ink, night: night, fam: fam, U: U };
+  }
+
+  /* one frame: the base, then the words, then the progress fill */
+  function vpFrame(ctx, base, geom, words, active, t, dur) {
+    ctx.drawImage(base, 0, 0);
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.font = '700 ' + geom.fs.toFixed(1) + 'px ' + geom.fam;
+    var i, j;
+    for (i = 0; i < geom.lay.lines.length; i++) {
+      var ln = geom.lay.lines[i], rx = ctx.canvas.width / 2 + ln.w / 2, y = geom.y0 + i * geom.lh;
+      for (j = 0; j < ln.items.length; j++) {
+        var it = ln.items[j], x = rx - it.x, on = it.i === active;
+        if (on) {
+          ctx.save();
+          ctx.shadowColor = 'rgba(216,180,99,.55)'; ctx.shadowBlur = 24 * geom.U;
+          ctx.fillStyle = geom.gold;
+          ctx.fillText(words[it.i], x, y);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = geom.ink;
+          ctx.fillText(words[it.i], x, y);
+        }
+      }
+    }
+    var pr = Math.max(0, Math.min(1, dur ? t / dur : 0));
+    if (pr > 0) {
+      ctx.strokeStyle = geom.gold;
+      ctx.lineWidth = Math.max(1.5, 3 * geom.U);
+      ctx.beginPath(); ctx.moveTo(geom.px + geom.pw, geom.py);
+      ctx.lineTo(geom.px + geom.pw - geom.pw * pr, geom.py); ctx.stroke();
+    }
+  }
+
+  function vpEncode(cv, ctx, N, FPS, draw, vc) {
+    var cfg = { codec: vc.codec, width: cv.width, height: cv.height, bitrate: 6000000, framerate: FPS };
+    if (/^avc1/.test(vc.codec)) cfg.avc = { format: 'avc' };
+    /* mp4 needs length-prefixed samples with the avcC in the sample description */
+    return new Promise(function (res, rej) {
+      var frames = [], done = false, n = 0, desc = null;
+      var enc = new VideoEncoder({
+        output: function (chunk, meta) {
+          var u = new Uint8Array(chunk.byteLength); chunk.copyTo(u);
+          if (frames.length < 2) window.__vpMeta = (window.__vpMeta || '') + JSON.stringify({ t: chunk.type, m: !!meta, dc: !!(meta && meta.decoderConfig), d: !!(meta && meta.decoderConfig && meta.decoderConfig.description), h: Array.prototype.slice.call(u.subarray(0, 8)) });
+          if (!desc && meta && meta.decoderConfig && meta.decoderConfig.description) {
+            var d = meta.decoderConfig.description;
+            window.__vpDT = Object.prototype.toString.call(d) + ' len=' + d.byteLength;
+            desc = (d instanceof ArrayBuffer) ? new Uint8Array(d.slice(0)) : new Uint8Array(d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength));
+          }
+          frames.push({ ts: Math.round(chunk.timestamp / 1000), data: u, key: chunk.type === 'key' });
+        },
+        error: function (e) { if (!done) { done = true; rej(e); } }
+      });
+      enc.configure(cfg);
+      function go() {
+        /* the encoder has a queue and it is small. Pushing a whole clip at it stalls
+           the encoder and the export never finishes, so wait for room first. */
+        if (enc.encodeQueueSize > 6) { setTimeout(go, 4); return; }
+        var guard = 0;
+        while (n < N && guard++ < 4 && enc.encodeQueueSize <= 6) {
+          draw(n);
+          window.__vpN = n;
+          var vf = new VideoFrame(cv, { timestamp: Math.round(n * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
+          enc.encode(vf, { keyFrame: n === 0 || n % 120 === 0 });
+          vf.close(); n++;
+        }
+        if (n < N) { setTimeout(go, 0); return; }
+        enc.flush().then(function () {
+          try { enc.close(); } catch (e) {}
+          if (!done) { done = true; frames.desc = desc; res(frames); }
+        }).catch(function (e) { if (!done) { done = true; rej(e); } });
+      }
+      go();
+    });
+  }
+
+  /* ================= v20.8: the MP4 container, written here in the page =================
+     A webm share lands in WhatsApp as a document or gets refused outright, which is a
+     silent failure wearing a success message. So the same frames are encoded as H.264 and
+     written into an MP4 here. moov goes before mdat (faststart), every sample carries its
+     own duration, and the avcC (SPS/PPS) lives in the sample description so the first
+     frame decodes in a player that seeks. */
+  function vpB4(n) { return new Uint8Array([(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]); }
+  function vpB2(n) { return new Uint8Array([(n >>> 8) & 255, n & 255]); }
+  function vpB1(n) { return new Uint8Array([n & 255]); }
+  function vpCat(a) {
+    var t = 0, i, o, p = 0;
+    for (i = 0; i < a.length; i++) t += a[i].length;
+    o = new Uint8Array(t);
+    for (i = 0; i < a.length; i++) { o.set(a[i], p); p += a[i].length; }
+    return o;
+  }
+  function vpTag(s) { var o = new Uint8Array(4), i; for (i = 0; i < 4; i++) o[i] = s.charCodeAt(i) & 255; return o; }
+  function vpBox(type, parts) { var b = vpCat(parts || []); return vpCat([vpB4(b.length + 8), vpTag(type), b]); }
+  function vpFull(type, ver, flags, parts) {
+    return vpBox(type, [new Uint8Array([ver, (flags >>> 16) & 255, (flags >>> 8) & 255, flags & 255])].concat(parts || []));
+  }
+  function vpStr0(s) { var o = new Uint8Array(s.length + 1), i; for (i = 0; i < s.length; i++) o[i] = s.charCodeAt(i) & 255; return o; }
+  function vpMat() {
+    return vpCat([vpB4(0x00010000), vpB4(0), vpB4(0), vpB4(0), vpB4(0x00010000), vpB4(0),
+      vpB4(0), vpB4(0), vpB4(0x40000000)]);
+  }
+  /* MPEG-4 descriptor: tag + expandable length + payload */
+  function vpDesc(tag, payload) {
+    var n = payload.length, head;
+    if (n < 128) head = vpB1(n);
+    else head = new Uint8Array([0x80 | ((n >>> 21) & 0x7f), 0x80 | ((n >>> 14) & 0x7f), 0x80 | ((n >>> 7) & 0x7f), n & 0x7f]);
+    return vpCat([vpB1(tag), head, payload]);
+  }
+
+  /* o = { w,h, vTimescale, vDelta, vSamples:[{data,key}], vDesc, aTimescale, aSamples:[{data,delta}],
+           aKind:'aac'|'opus', aDesc, aChannels, aSampleRate, aBitrate, durationMs } */
+  function vpMp4(o) {
+    var i, vs = o.vSamples || [], as = o.aSamples || [];
+    var vt = o.vTimescale || 60000, at = o.aTimescale || 48000;
+    var vDur = 0, aDur = 0;
+    for (i = 0; i < vs.length; i++) vDur += (vs[i].delta || o.vDelta || 1000);
+    for (i = 0; i < as.length; i++) aDur += (as[i].delta || 1024);
+    var ms = Math.max(1, Math.round(Math.max(vDur / vt, aDur / at) * 1000));
+
+    function stts(list, def) {
+      var ent = [], p, d;
+      for (i = 0; i < list.length; i++) {
+        d = list[i].delta || def;
+        if (ent.length && ent[ent.length - 1].d === d) ent[ent.length - 1].c++;
+        else ent.push({ d: d, c: 1 });
+      }
+      p = [vpB4(ent.length)];
+      for (i = 0; i < ent.length; i++) p.push(vpB4(ent[i].c), vpB4(ent[i].d));
+      return vpFull('stts', 0, 0, p);
+    }
+    function stsz(list) {
+      var p = [vpB4(0), vpB4(list.length)];
+      for (i = 0; i < list.length; i++) p.push(vpB4(list[i].data.length));
+      return vpFull('stsz', 0, 0, p);
+    }
+    function stco(list, base) {
+      var p = [vpB4(list.length)], run = base;
+      for (i = 0; i < list.length; i++) { p.push(vpB4(run)); run += list[i].data.length; }
+      return vpFull('stco', 0, 0, p);
+    }
+    function stsc() { return vpFull('stsc', 0, 0, [vpB4(1), vpB4(1), vpB4(1), vpB4(1)]); }
+    function stss(list) {
+      var keys = [], p;
+      for (i = 0; i < list.length; i++) if (list[i].key) keys.push(i + 1);
+      if (!keys.length || keys.length === list.length) return null;
+      p = [vpB4(keys.length)];
+      for (i = 0; i < keys.length; i++) p.push(vpB4(keys[i]));
+      return vpFull('stss', 0, 0, p);
+    }
+    function dinf() { return vpBox('dinf', [vpFull('dref', 0, 0, [vpB4(1), vpFull('url ', 0, 1, [])])]); }
+
+    function moovOf(vBase, aBase) {
+      var avc1 = vpBox('avc1', [
+        new Uint8Array(6), vpB2(1),
+        vpB2(0), vpB2(0), vpB4(0), vpB4(0), vpB4(0),
+        vpB2(o.w), vpB2(o.h),
+        vpB4(0x00480000), vpB4(0x00480000),
+        vpB4(0), vpB2(1), new Uint8Array(32), vpB2(0x0018), vpB2(0xFFFF),
+        vpBox('avcC', [o.vDesc])
+      ]);
+      var stblV = [vpFull('stsd', 0, 0, [vpB4(1), avc1]), stts(vs, o.vDelta), stsc(), stsz(vs), stco(vs, vBase)];
+      var ssv = stss(vs);
+      if (ssv) stblV.splice(2, 0, ssv);
+      var trakV = vpBox('trak', [
+        vpFull('tkhd', 0, 7, [vpB4(0), vpB4(0), vpB4(1), vpB4(0), vpB4(ms), vpB4(0), vpB4(0),
+          vpB2(0), vpB2(0), vpB2(0), vpB2(0), vpMat(), vpB4(o.w << 16), vpB4(o.h << 16)]),
+        vpBox('mdia', [
+          vpFull('mdhd', 0, 0, [vpB4(0), vpB4(0), vpB4(vt), vpB4(vDur), vpB2(0x55C4), vpB2(0)]),
+          vpFull('hdlr', 0, 0, [vpB4(0), vpTag('vide'), vpB4(0), vpB4(0), vpB4(0), vpStr0('VideoHandler')]),
+          vpBox('minf', [
+            vpFull('vmhd', 0, 1, [vpB2(0), vpB2(0), vpB2(0), vpB2(0)]),
+            dinf(),
+            vpBox('stbl', stblV)
+          ])
+        ])
+      ]);
+      var traks = [trakV];
+      if (as.length) {
+        var entry;
+        if (o.aKind === 'aac') {
+          var dsi = vpDesc(0x05, o.aDesc || new Uint8Array([0x11, 0x90]));
+          var dcd = vpDesc(0x04, vpCat([vpB1(0x40), vpB1(0x15), vpB1(0), vpB1(0), vpB1(0),
+            vpB4(o.aBitrate || 96000), vpB4(o.aBitrate || 96000), dsi]));
+          var es = vpDesc(0x03, vpCat([vpB2(0), vpB1(0), dcd, vpDesc(0x06, vpB1(0x02))]));
+          entry = vpBox('mp4a', [
+            new Uint8Array(6), vpB2(1), vpB2(0), vpB2(0), vpB4(0),
+            vpB2(o.aChannels || 2), vpB2(16), vpB2(0), vpB2(0),
+            vpB4((o.aSampleRate || 48000) << 16),
+            vpFull('esds', 0, 0, [es])
+          ]);
+        } else {
+          var pre = 0;
+          try { pre = (o.aDesc && o.aDesc.length >= 12) ? (o.aDesc[10] | (o.aDesc[11] << 8)) : 0; } catch (e) {}
+          entry = vpBox('Opus', [
+            new Uint8Array(6), vpB2(1), vpB2(0), vpB2(0), vpB4(0),
+            vpB2(o.aChannels || 2), vpB2(16), vpB2(0), vpB2(0),
+            vpB4((o.aSampleRate || 48000) << 16),
+            vpBox('dOps', [vpB1(0), vpB1(o.aChannels || 2), vpB2(pre), vpB4(o.aSampleRate || 48000), vpB2(0), vpB1(0)])
+          ]);
+        }
+        traks.push(vpBox('trak', [
+          vpFull('tkhd', 0, 7, [vpB4(0), vpB4(0), vpB4(2), vpB4(0), vpB4(ms), vpB4(0), vpB4(0),
+            vpB2(0), vpB2(0), vpB2(0x0100), vpB2(0), vpMat(), vpB4(0), vpB4(0)]),
+          vpBox('mdia', [
+            vpFull('mdhd', 0, 0, [vpB4(0), vpB4(0), vpB4(at), vpB4(aDur), vpB2(0x55C4), vpB2(0)]),
+            vpFull('hdlr', 0, 0, [vpB4(0), vpTag('soun'), vpB4(0), vpB4(0), vpB4(0), vpStr0('SoundHandler')]),
+            vpBox('minf', [
+              vpFull('smhd', 0, 0, [vpB2(0), vpB2(0)]),
+              dinf(),
+              vpBox('stbl', [vpFull('stsd', 0, 0, [vpB4(1), entry]), stts(as, 1024), stsc(), stsz(as), stco(as, aBase)])
+            ])
+          ])
+        ]));
+      }
+      return vpBox('moov', [
+        vpFull('mvhd', 0, 0, [vpB4(0), vpB4(0), vpB4(1000), vpB4(ms), vpB4(0x00010000),
+          vpB2(0x0100), vpB2(0), vpB4(0), vpB4(0), vpMat(), vpB4(0), vpB4(0), vpB4(0), vpB4(traks.length + 1)]),
+        traks[0], traks[1] || vpBox('free', [])
+      ]);
+    }
+
+    var ftyp = vpBox('ftyp', [vpTag('isom'), vpB4(512), vpTag('isom'), vpTag('iso2'), vpTag('avc1'), vpTag('mp41')]);
+    var probe = moovOf(0, 0);
+    var dataStart = ftyp.length + probe.length + 8;
+    var vBase = dataStart, aBase = dataStart;
+    for (i = 0; i < vs.length; i++) aBase += vs[i].data.length;
+    var moov = moovOf(vBase, aBase);
+    if (moov.length !== probe.length) throw new Error('moov-size');
+    var payload = vpCat(vs.map(function (s) { return s.data; }).concat(as.map(function (s) { return s.data; })));
+    var mdat = vpCat([vpB4(payload.length + 8), vpTag('mdat'), payload]);
+    return vpCat([ftyp, moov, mdat]);
+  }
+
+  /* what this webview can actually encode: H.264 for mp4 if it has it, otherwise the old
+     vp9/webm path stays as the last resort. */
+  function vpPickVideo(W, H) {
+    var cands = ['avc1.640028', 'avc1.4D4028', 'avc1.42E01E'];
+    return new Promise(function (res) {
+      var i = 0;
+      function next() {
+        if (i >= cands.length) { v17pickVCodec(W, H).then(function (vc) { res(vc ? { codec: vc.codec, cid: vc.cid, mp4: false } : null); }); return; }
+        var c = cands[i++];
+        VideoEncoder.isConfigSupported({ codec: c, width: W, height: H, bitrate: 6000000, framerate: 60 }).then(function (s) {
+          if (s && s.supported) { res({ codec: c, cid: c, mp4: true }); return; }
+          next();
+        }).catch(next);
+      }
+      next();
+    });
+  }
+  function vpPickAudio() {
+    if (!window.AudioEncoder) return Promise.resolve(null);
+    return AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 96000 })
+      .then(function (s) { return (s && s.supported) ? { codec: 'mp4a.40.2', kind: 'aac', delta: 1024 } : null; })
+      .catch(function () { return null; })
+      .then(function (r) {
+        if (r) return r;
+        return AudioEncoder.isConfigSupported({ codec: 'opus', sampleRate: 48000, numberOfChannels: 2, bitrate: 64000 })
+          .then(function (s) { return (s && s.supported) ? { codec: 'opus', kind: 'opus', delta: 960 } : null; })
+          .catch(function () { return null; });
+      });
+  }
+
+  /* Annex B (00 00 01 start codes) to length-prefixed samples, collecting SPS/PPS into an avcC */
+  function vpAnnexB(u) {
+    var nals = [], i = 0, n = u.length, st = -1;
+    while (i + 2 < n) {
+      if (u[i] === 0 && u[i + 1] === 0 && (u[i + 2] === 1 || (u[i + 2] === 0 && i + 3 < n && u[i + 3] === 1))) {
+        var sc = u[i + 2] === 1 ? 3 : 4;
+        if (st >= 0) nals.push(u.subarray(st, i));
+        st = i + sc; i += sc;
+      } else i++;
+    }
+    if (st >= 0) nals.push(u.subarray(st, n));
+    return nals;
+  }
+  function vpAvcFix(frames) {
+    var sps = null, pps = null, k, j, out;
+    for (k = 0; k < frames.length; k++) {
+      var nals = vpAnnexB(frames[k].data), keep = [], tot = 0;
+      for (j = 0; j < nals.length; j++) {
+        var t = nals[j][0] & 31;
+        if (t === 7) { if (!sps) sps = nals[j].slice(); continue; }
+        if (t === 8) { if (!pps) pps = nals[j].slice(); continue; }
+        if (t === 9) continue;
+        keep.push(nals[j]); tot += 4 + nals[j].length;
+      }
+      out = new Uint8Array(tot);
+      var p = 0;
+      for (j = 0; j < keep.length; j++) {
+        var L = keep[j].length;
+        out[p++] = (L >>> 24) & 255; out[p++] = (L >>> 16) & 255; out[p++] = (L >>> 8) & 255; out[p++] = L & 255;
+        out.set(keep[j], p); p += L;
+      }
+      frames[k].data = out;
+    }
+    if (!sps || !pps) return null;
+    return vpCat([new Uint8Array([1, sps[1], sps[2], sps[3], 0xFF, 0xE1]), vpB2(sps.length), sps,
+      new Uint8Array([1]), vpB2(pps.length), pps]);
+  }
+
+  /* the export the share button calls */
+  function vpExportClip(onlyBase64) {
+    var d = VP.data;
+    if (!d || !d.segs || !d.segs.length) { toast('افتح المعاينة الأول'); return Promise.reject(new Error('no-data')); }
+    if (VP.busy) return Promise.reject(new Error('busy'));
+    VP.busy = true;
+    var W = 1080, H = (VS.size === '1:1' ? 1080 : 1920), FPS = 60;
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var ctx = cv.getContext('2d', { alpha: false });
+    var seg = d.segs[0];
+    var words = [], i;
+    for (i = 0; i < seg.words.length; i++) words.push(seg.text.slice(seg.words[i][0], seg.words[i][1]));
+    var audioDur = seg.est ? 0 : (seg.words.length ? (seg.words[seg.words.length - 1][3] || 0) : 0);
+    var durMs = VS.dur ? VS.dur * 1000 : (audioDur || 6000);
+    var N = Math.max(2, Math.round(durMs / 1000 * FPS));
+    var bs = document.getElementById('vpBusy'), bt = document.getElementById('vpBt'), bb = document.getElementById('vpBbar');
+    if (bs) bs.classList.add('on');
+    if (bt) bt.textContent = 'نجهّز الفيديو…';
+    var AOPT = null;
+    function vpSilence(ms) {
+      var SR = 48000, OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!OAC) return Promise.resolve(null);
+      var oc = new OAC(2, Math.max(1, Math.round(ms / 1000 * SR)), SR);
+      return oc.startRendering().then(function (ab) { return v17encAudio(ab, AOPT); }).catch(function () { return null; });
+    }
+    var audioP;
+    window.__vpStage = 'audio-pick';
+    var audioReady = vpPickAudio().then(function (a) {
+      AOPT = a;
+      window.__vpAudio = a ? a.kind : 'none';
+      if (!seg.est && seg.audio) {
+        return v17pcm(seg.audio, 0, durMs).then(function (ab) { return v17encAudio(ab, AOPT); })
+          .catch(function () { return vpSilence(durMs); });
+      }
+      return vpSilence(durMs);
+    });
+    audioP = audioReady;
+    window.__vpStage = 'font';
+    return v17loadFont().then(function () { window.__vpStage = 'codec'; return vpPickVideo(W, H); }).then(function (vc) {
+      window.__vpStage = 'encode:' + (vc && vc.codec);
+      if (!vc) throw new Error('no-codec');
+      window.__vpContainer = vc.mp4 ? 'mp4' : 'webm';
+      var base = document.createElement('canvas'); base.width = W; base.height = H;
+      var geom = vpBase(base, W, H, d, seg, words, d.theme);
+      /* when quran-align has no timings for this reciter the words carry -1, and the
+         poster would sit still. Spread the duration across the words instead, the same
+         way the preview player does, so the highlight always walks. */
+      var times = vpTimes(seg, durMs);
+      var prog = 0;
+      window.__vpFrames = N;
+      return vpEncode(cv, ctx, N, FPS, function (n) {
+        var t = n * 1000 / FPS, active = -1, k;
+        for (k = 0; k < times.length; k++) {
+          if (times[k] && t >= times[k][0] && t < times[k][1]) { active = k; break; }
+        }
+        vpFrame(ctx, base, geom, words, active, t, durMs);
+        var p2 = n / N;
+        if (p2 - prog > 0.05) { prog = p2; if (bb) bb.style.transform = 'scaleX(' + Math.max(0.02, p2).toFixed(2) + ')'; }
+      }, vc).then(function (vf) {
+        window.__vpStage = 'audio';
+        return audioP.then(function (au) {
+          window.__vpStage = 'mux';
+          var k, out, mime, ext;
+          /* mp4 only when the audio is AAC. Opus-in-MP4 plays in a browser but WhatsApp and
+             Instagram refuse it, and a file that will not open in the place it is sent is
+             the failure we are trying to end. No AAC means the proven webm path instead.
+             __vpForceMp4 is a harness hook and is never set by the app. */
+          var aacOk = !!(AOPT && AOPT.kind === 'aac');
+          window.__vpDesc = vf.desc ? Array.prototype.slice.call(vf.desc.subarray(0, 24)).join(',') : 'none';
+          window.__vpS0 = Array.prototype.slice.call(vf[0].data.subarray(0, 16)).join(',') + ' key=' + vf[0].key + ' n=' + vf.length;
+          var useMp4 = vc.mp4 && vf.desc && au && au.packets && au.packets.length && (aacOk || window.__vpForceMp4 === true);
+          if (useMp4) {
+            var vsamp = [], asamp = [];
+            for (k = 0; k < vf.length; k++) vsamp.push({ data: vf[k].data, key: vf[k].key, delta: 1000 });
+            for (k = 0; k < au.packets.length; k++) asamp.push({ data: au.packets[k].data, delta: AOPT.delta });
+            out = vpMp4({
+              w: W, h: H, vTimescale: 60000, vDelta: 1000, vSamples: vsamp, vDesc: vf.desc,
+              aTimescale: 48000, aSamples: asamp, aKind: AOPT.kind, aDesc: au.head,
+              aChannels: 2, aSampleRate: 48000, aBitrate: 96000,
+              durationMs: Math.round(N * 1000 / FPS)
+            });
+            mime = 'video/mp4'; ext = 'mp4';
+          } else {
+            var blocks = [];
+            for (k = 0; k < vf.length; k++) blocks.push({ track: 1, ts: vf[k].ts, data: vf[k].data, key: vf[k].key });
+            if (au && au.packets) for (k = 0; k < au.packets.length; k++) blocks.push({ track: 2, ts: au.packets[k].ts, data: au.packets[k].data, key: true });
+            blocks.sort(function (x, y) { return (x.ts - y.ts) || (x.track - y.track); });
+            out = wmMux({
+              w: W, h: H, vcodec: vc.cid, frameDurNs: Math.round(1e9 / FPS), durationMs: Math.round(N * 1000 / FPS),
+              opusHead: (au && au.head) || v17opusHead(2, 0),
+              codecDelayNs: Math.round(((au && au.preSkip) || 0) / 48000 * 1e9),
+              blocks: blocks
+            });
+            mime = 'video/webm'; ext = 'webm';
+          }
+          window.__vpContainer = ext;
+          window.__vpWhy = { mp4: !!vc.mp4, desc: !!(vf.desc && vf.desc.length), audio: !!(au && au.packets && au.packets.length), aac: !!(AOPT && AOPT.kind === 'aac'), forced: window.__vpForceMp4 === true };
+          var blob = new Blob([out], { type: mime });
+          var fr = new FileReader();
+          return new Promise(function (res2) {
+            fr.onload = function () {
+              var b64 = String(fr.result || '');
+              var nm = 'ayah-' + (MS.p || 0) + '-' + (MS.list[0] || 1) + '.' + ext;
+              if (onlyBase64) { res2({ b64: b64, name: nm, bytes: blob.size, mime: mime }); return; }
+              var nn = native();
+              if (nn && nn.shareFileBase64) { try { nn.shareFileBase64(nm, b64, mime); toast('الفيديو جاهز للمشاركة'); res2({ ok: 1 }); return; } catch (e) {} }
+              toast('أُنشئ الفيديو لكن المشاركة غير متاحة');
+              res2({ ok: 0 });
+            };
+            fr.readAsDataURL(blob);
+          });
+        });
+      });
+    }).catch(function (e) {
+      var why = (e && e.message) ? String(e.message).slice(0, 60) : 'خطأ';
+      toast('تعذّر تجهيز الفيديو (' + why + ')');
+      return { err: why };
+    }).then(function (r) {
+      VP.busy = false;
+      if (bs) bs.classList.remove('on');
+      if (bb) bb.style.transform = 'scaleX(0)';
+      return r;
+    });
+  }
+  window.__vpExport = vpExportClip;
+  /* v20.8: one tap tells us what this phone's WebView can encode. Never throws, and says
+     so when it cannot tell. */
+  window.App = window.App || {};
+  App.vpProbe = function () {
+    var out = document.getElementById('vpProbeOut');
+    function L(t) { return '<bdi data-lat dir="ltr">' + esc(t) + '</bdi>'; }
+    function show(t) { if (out) out.innerHTML = String(t).split('\n').join('<br>'); }
+    try {
+      var ver = (/Chrome\/([\d.]+)/.exec(navigator.userAgent || '') || [])[1];
+      var verTxt = ver ? 'إصدار متصفح النظام: ' + L(ver) : 'إصدار متصفح النظام: غير معروف';
+      if (!window.VideoEncoder || !window.AudioEncoder || !VideoEncoder.isConfigSupported || !AudioEncoder.isConfigSupported) {
+        show('لا يمكن تحديد دعم الفيديو على هذا الجهاز لأن واجهة الترميز غير متوفرة.\nالنتيجة: غير مدعوم\n' + verTxt);
+        return;
+      }
+      show('جارٍ الفحص…');
+      var tv = VideoEncoder.isConfigSupported({ codec: 'avc1.640028', width: 1080, height: 1920, bitrate: 6000000, framerate: 60 })
+        .then(function (r) { return !!(r && r.supported); }).catch(function () { return null; });
+      var ta = AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 96000 })
+        .then(function (r) { return !!(r && r.supported); }).catch(function () { return null; });
+      Promise.all([tv, ta]).then(function (r) {
+        function w(x) { return x === null ? 'غير معروف' : (x ? 'مدعوم' : 'غير مدعوم'); }
+        var ok = r[0] === true && r[1] === true;
+        var head = ok ? 'هذا الجهاز يدعم تجهيز الفيديو داخل التطبيق.' :
+          (r[0] === null || r[1] === null ? 'تعذّر تحديد الدعم بالكامل.' : 'هذا الجهاز لا يدعم تجهيز الفيديو داخل التطبيق.');
+        show(head + '\nالفيديو (' + L('avc1') + '): ' + w(r[0]) + '\nالصوت (' + L('mp4a.40.2') + '): ' + w(r[1]) + '\n' + verTxt);
+      }).catch(function () { show('تعذّر إجراء الفحص.\n' + verTxt); });
+    } catch (e) { show('تعذّر إجراء الفحص.'); }
+  };
+
+  /* harness hooks: read the built preview data and the last container decision */
+  window.__vpSegs = function () { return VP.data; };
+
   var V19 = {
     vsProgress: function (v) {
       var bb = document.getElementById('vpBbar'), bt = document.getElementById('vpBt');

@@ -481,3 +481,25 @@ html[dir="rtl"] #nav::after, #nav::after{ left:var(--nl,0px); right:auto; width:
 .adh-screen .adh-card{ padding:14px 14px 6px; }
 .adh-screen .basmala{ margin-bottom:6px; }
 .adh-screen .dots{ padding-top:0; }
+
+/* v20.8: no recitation bar over the adhkar screen. It covered the dhikr card and read
+   as a leftover. Audio keeps playing; the media notification carries the controls. */
+body.on-adh .audbar{ display:none !important; }
+
+/* v20.8: the paper choice (sepia / white / dark) was being overridden by the page rules above,
+   so all four looked the same. Same selectors plus the paper, placed last. */
+html[data-paper="sepia"] #viewer .mpage.txt{ background:linear-gradient(180deg,#F3E3BF,#E8D2A3) !important; }
+html[data-paper="sepia"] #viewer .mtext{ color:#3a2812 !important; }
+html[data-paper="sepia"] #viewer .mtext .mph,html[data-paper="sepia"] #viewer .mtext .mph b,html[data-paper="sepia"] #viewer .mtext .an,html[data-paper="sepia"] #viewer .mtext .sbanner span,html[data-paper="sepia"] #viewer .mtext .mpn span{ color:#7A5A1C !important; }
+html[data-paper="sepia"] #viewer .mtext .w.saj{ color:#9c6f1f !important; }
+html[data-paper="sepia"] #viewer .mtext .an{ border-color:rgba(122,90,28,.45) !important; }
+html[data-paper="white"] #viewer .mpage.txt{ background:#ffffff !important; }
+html[data-paper="white"] #viewer .mtext{ color:#111111 !important; }
+html[data-paper="white"] #viewer .mtext .mph,html[data-paper="white"] #viewer .mtext .mph b,html[data-paper="white"] #viewer .mtext .an,html[data-paper="white"] #viewer .mtext .sbanner span,html[data-paper="white"] #viewer .mtext .mpn span{ color:#7A5F20 !important; }
+html[data-paper="white"] #viewer .mtext .w.saj{ color:#9c6f1f !important; }
+html[data-paper="white"] #viewer .mtext .an{ border-color:rgba(122,95,32,.45) !important; }
+html[data-paper="dark"] #viewer .mpage.txt{ background:linear-gradient(180deg,#171a21,#10131a) !important; }
+html[data-paper="dark"] #viewer .mtext{ color:#e9e2cf !important; }
+html[data-paper="dark"] #viewer .mtext .mph,html[data-paper="dark"] #viewer .mtext .mph b,html[data-paper="dark"] #viewer .mtext .an,html[data-paper="dark"] #viewer .mtext .sbanner span,html[data-paper="dark"] #viewer .mtext .mpn span{ color:#d6b25e !important; }
+html[data-paper="dark"] #viewer .mtext .w.saj{ color:#E0BE79 !important; }
+html[data-paper="dark"] #viewer .mtext .an{ border-color:rgba(214,178,94,.45) !important; }
