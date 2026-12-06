@@ -40,7 +40,6 @@
   var GHAZ = window.GHAZ || [];
   var SEERAH2 = window.SEERAH2 || [];
   var DUAS = window.DUAS || {};
-  var TIPS = window.TIPS || [];
   var NAWAWI = window.NAWAWI || [];
   var NAMES99 = window.NAMES99 || [];
   var NAMES = ['الفجر', 'الشروق', 'الظهر', 'العصر', 'المغرب', 'العشاء'];
@@ -1050,7 +1049,7 @@
     var q = (S.qQ || '').trim(), el = $('#qlist'), c = $('#qcount');
     if (!el) return;
     if (q.length < 2) {
-      el.innerHTML = '<div class="muted" style="padding:8px 4px">اكتب حرفين على الأقل للبحث في 6236 آية و تفسيرها.</div>';
+      el.innerHTML = '<div class="muted" style="padding:8px 4px">اكتب حرفين على الأقل للبحث في ٦٢٣٦ آية وتفسيرها.</div>';
       if (c) c.textContent = '';
       return;
     }
@@ -1904,7 +1903,7 @@
     var sw = parseInt(load('salawat_' + dayKey(), '0'), 10) || 0;
     var h = '<div class="card"><div class="card-head"><h2>الجمعة</h2><span class="chip-count">' + hijri() + '</span></div>' +
       '<div class="muted" style="margin:0 4px 10px">قائمة الجمعة وسورة الكهف والصلاة على النبي ﷺ.</div>' + rows + '</div>' +
-      '<div class="card"><div class="card-head"><h2>سورة الكهف</h2><span class="chip-count">١٠٨ آيات</span></div>' +
+      '<div class="card"><div class="card-head"><h2>سورة الكهف</h2><span class="chip-count">١٠٨ آية</span></div>' +
       '<div class="muted">من قرأها يوم الجمعة أضاء له من النور ما بين الجمعتين.</div>' +
       '<button class="btn btn-primary" style="margin-top:12px" onclick="App.openSurah(18)">افتح سورة الكهف</button></div>' +
       '<div class="card"><div class="card-head"><h2>الصلاة على النبي ﷺ</h2><span class="chip-count">' + ar(sw) + '</span></div>' +
@@ -2241,7 +2240,7 @@
       row('keepAlive', 'العمل الدائم في الخلفية', 'إشعار ثابت يمنع النظام من إيقاف التطبيق') +
       row('wird', 'تذكير ورد القرآن', 'كل يوم الساعة ٨ مساءً') +
       row('content', 'حديث ومعلومة', 'حديث أو معلومة كل ٤ ساعات') +
-      row('ongoing', 'إشعار دائم', 'يبقى في شريط الإشعارات') +
+      row('ongoing', 'إشعار دائم', 'يظهر في شريط الإشعارات') +
       '<div class="set-row"><div><div class="t">استثناء الأذان من «لا تزعجني»</div><div class="d">' +
       (dndOn() ? 'مفعّل — الأذان هيوصل حتى لو الهاتف في وضع الصامت' : 'محتاج صلاحية الوصول لسياسة الإشعارات') +
       '</div></div><button class="btn btn-ghost" style="width:auto;padding:0 14px;height:36px;flex:0 0 auto" onclick="App.openDnd()">افتح</button></div>' +
@@ -2597,7 +2596,7 @@
       '<h1>Sakinah</h1>' +
       '<p>خطوتان فقط: الأذان في وقته، وشاشة أذان كاملة، وأذكار تصلك حين تحتاج إليها.</p></div>' +
       '<div class="card">' + rows + '</div>' +
-      '<button class="btn btn-primary btn-wide" onclick="App.finishSetup()">' + (allOk ? 'يلا نبدأ' : 'ابدأ (وأكمل الأذونات لاحقًا من الإعدادات)') + '</button>' +
+      '<button class="btn btn-primary btn-wide" onclick="App.finishSetup()">' + (allOk ? 'ابدأ الآن' : 'ابدأ (وأكمل الأذونات لاحقًا من الإعدادات)') + '</button>' +
       '<div class="muted" style="text-align:center;margin:12px 0 26px">يمكنك العودة إلى هذه الشاشة في أي وقت من الإعدادات ← الأذونات.</div>' +
       '</div>';
     $('#main').innerHTML = '<div class="screen setup-screen">' + h + '</div>';
@@ -2812,7 +2811,6 @@
     }
     // benefits
     for (i = 0; i < BENEFITS.length; i++) items.push({ k: 'benefit', t: 'فائدة', b: BENEFITS[i] });
-    for (i = 0; i < TIPS.length; i++) if (TIPS[i] && String(TIPS[i]).length > 25) items.push({ k: 'benefit', t: 'فائدة', b: String(TIPS[i]) });
     // interleave types so two of the same kind never sit next to each other
     var buckets = {};
     for (i = 0; i < items.length; i++) { (buckets[items[i].k] = buckets[items[i].k] || []).push(items[i]); }
@@ -3247,7 +3245,7 @@
       if (!ii.fast && !ii.noFast) continue;
       if (ii.h.m === 9 && i > 0) continue;
       n++;
-      up += '<div class="up-row"><div><b>' + esc(ii.noFast ? ii.tags.join(' · ') + ' (لا يُصام)' : ii.fast) + '</b><small>' + ar(ii.h.d) + ' ' + HM[ii.h.m] + ' · ' + ar(dd.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' })) + '</small></div><span>' + (i === 0 ? 'اليوم' : (i === 1 ? 'غدًا' : 'بعد ' + ar(i))) + '</span></div>';
+      up += '<div class="up-row"><div><b>' + esc(ii.noFast ? ii.tags.join(' · ') + ' (لا يُصام)' : ii.fast) + '</b><small>' + ar(ii.h.d) + ' ' + HM[ii.h.m] + ' · ' + ar(dd.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' })) + '</small></div><span>' + (i === 0 ? 'اليوم' : (i === 1 ? 'غدًا' : (i === 2 ? 'بعد يومين' : 'بعد ' + ar(i) + (i <= 10 ? ' أيام' : ' يومًا')))) + '</span></div>';
     }
     var fr = load('fastRem', '1') === '1';
     var h = '<div class="card"><div class="card-head"><h2>التقويم الهجري</h2><span class="chip-count">' + HM[mm] + ' ' + ar(yy) + '</span></div>' +
@@ -3366,10 +3364,10 @@
       for (var i = 0; i < due.length; i++) rows += '<div class="rv-row"><span>صفحة ' + ar(due[i]) + '</span><button class="btn btn-ghost btn-sm" onclick="App.coachOpen(' + due[i] + ')">اختبر نفسك</button></div>';
       var streak = parseInt(load('coachStreak', '0'), 10) || 0;
       h = '<div class="card"><div class="card-head"><h2>مدرّب الحفظ</h2><span class="chip-count">' + (due.length ? ar(due.length) + ' مستحقة' : 'لا شيء مستحق') + '</span></div>' +
-        '<div class="muted" style="margin-bottom:12px">اختبر نفسك بإخفاء كلمات الصفحة، ثم قيّم نفسك، والمدرّب يحدد موعد المراجعة الجاية (تكرار متباعد).</div>' +
+        '<div class="muted" style="margin-bottom:12px">اختبر نفسك بإخفاء كلمات الصفحة، ثم قيّم نفسك، ويحدد المدرّب موعد المراجعة القادمة (تكرار متباعد).</div>' +
         '<div class="co-stats"><div class="co-s"><b>' + ar(all) + '</b><span>صفحة متسجّلة</span></div>' +
         '<div class="co-s"><b>' + ar(due.length) + '</b><span>مستحقة اليوم</span></div>' +
-        '<div class="co-s"><b>' + ar(up.length) + '</b><span>مراجعة جاية</span></div>' +
+        '<div class="co-s"><b>' + ar(up.length) + '</b><span>مراجعة قادمة</span></div>' +
         '<div class="co-s"><b>' + ar(streak) + '</b><span>يوم متواصل</span></div></div>' +
         (rows || '<div class="empty"><div class="e-i">✦</div><div class="e-t">' + (all ? 'لا شيء مستحق اليوم' : 'ابدأ من هنا') + '</div>' +
           '<div class="e-s">' + (all ? 'المدرّب رجّع كل صفحاتك لمواعيد جاية — شوف الجدول تحت.' : 'صفحة واحدة تكفي: اضغط «صفحة حفظ اليوم»، غطّي الكلمات، وقيّم نفسك. المدرّب يبني عليك بعدها.') + '</div>' +
@@ -3377,7 +3375,7 @@
         '<div class="btn-row" style="margin-top:12px">' + (all ? '<button class="btn btn-primary" onclick="App.coachOpen(' + memPage() + ')">صفحة حفظ اليوم (' + ar(memPage()) + ')</button>' : '') +
         '<button class="btn btn-ghost" onclick="App.coachAdd()">صفحة أخرى</button></div></div>';
 
-      h += '<div class="card"><div class="card-head"><h2>المراجعة الجاية</h2><span class="chip-count">' + (up.length ? ar(up.length) : '—') + '</span></div>';
+      h += '<div class="card"><div class="card-head"><h2>المراجعة القادمة</h2><span class="chip-count">' + (up.length ? ar(up.length) : '—') + '</span></div>';
       if (up.length) {
         h += '<div class="co-list">';
         for (var u = 0; u < Math.min(6, up.length); u++) {
@@ -3407,7 +3405,7 @@
         '<div class="coach-text">' + words + '</div>' +
         '<div class="muted" style="margin:8px 0">اضغط على الفراغ لإظهار الكلمة.</div>' +
         '<div class="btn-row"><button class="btn btn-ghost" onclick="App.coachRevealAll()">أظهر الكل</button><button class="btn btn-ghost" onclick="App.coachClose()">رجوع</button></div></div>' +
-        '<div class="card"><div class="card-head"><h2>سجّل صوتك</h2></div><div class="muted" style="margin-bottom:10px">اقرأ الصفحة بصوتك ثم استمع لنفسك وقارن مع المصحف. التسجيل يبقى على جهازك فقط.</div>' +
+        '<div class="card"><div class="card-head"><h2>سجّل صوتك</h2></div><div class="muted" style="margin-bottom:10px">اقرأ الصفحة بصوتك ثم استمع لنفسك وقارن مع المصحف. ولا يُرفع التسجيل من جهازك.</div>' +
         '<div class="btn-row"><button class="btn btn-primary" onclick="App.recToggle()">' + (CO.rec ? 'إيقاف التسجيل' : 'ابدأ التسجيل') + '</button><button class="btn btn-ghost" onclick="App.recPlay()">استمع</button></div></div>' +
         '<div class="card"><div class="card-head"><h2>كيف كان حفظك؟</h2></div><div class="btn-row"><button class="btn btn-ghost" onclick="App.coachRate(0)">صعب</button><button class="btn btn-ghost" onclick="App.coachRate(1)">جيد</button><button class="btn btn-primary" onclick="App.coachRate(2)">سهل</button></div></div>';
     }
@@ -5390,7 +5388,7 @@
       '<p class="ask-sub">اضغط «صليت» وهنفتح لك أذكار ما بعد الصلاة على طول.</p>' +
       '<div class="ask-btns">' +
       '<button class="ask-yes" onclick="App.askYes()">صليت ✓</button>' +
-      '<button class="ask-later" onclick="App.askLater()">بعد شوية</button>' +
+      '<button class="ask-later" onclick="App.askLater()">لاحقًا</button>' +
       '</div>' +
       '<button class="ask-x" onclick="App.askClose()">إغلاق</button>' +
       '</div>';
@@ -5768,7 +5766,7 @@
   function renderBooks() {
     var cats = bkCats(), h = '';
     h += '<div class="screen"><div class="card bk-head"><div class="card-head"><h2>المكتبة</h2><span class="chip-count">' + ar((window.BOOKS || []).length) + ' كتاب</span></div>' +
-      '<div class="muted">كتب إسلامية بصيغة PDF. تُنزَّل مرة واحدة وتُفتح بدون إنترنت.</div>' +
+      '<div class="muted">كتب إسلامية تُنزَّل مرة واحدة وتُفتح بدون إنترنت.</div>' +
       '<input id="bkq" class="tin bk-q" placeholder="ابحث باسم الكتاب أو المؤلف" value="' + esc(BK.q) + '" oninput="App.bookQ(this.value)">' +
       '<div class="bk-cats">';
     for (var i = 0; i < cats.length; i++) h += '<button class="chip' + (BK.cat === cats[i] ? ' on' : '') + '" onclick="App.bookCat(\'' + esc(cats[i]) + '\')">' + esc(cats[i]) + '</button>';
@@ -6359,7 +6357,7 @@
     var cats = bkCats(), cnt = bkCounts(), total = 0, h = '', kk;
     for (kk in cnt) if (cnt.hasOwnProperty(kk)) total += cnt[kk];  /* نفس الرقم اللي بيتقسم على الأقسام */
     h += '<div class="screen"><div class="card bk-head"><div class="card-head"><h2>المكتبة</h2><span class="chip-count">' + ar(total) + ' كتاب</span></div>' +
-      '<div class="muted">كتب بصيغة PDF. تُنزَّل مرة واحدة وتُفتح بدون إنترنت. الكتب المصوّرة لا يمكن البحث داخل صفحاتها.</div>' +
+      '<div class="muted">كتب تُنزَّل مرة واحدة وتُفتح بدون إنترنت. الكتب المصوّرة لا يمكن البحث داخل صفحاتها.</div>' +
       '<input id="bkq" class="tin bk-q" placeholder="ابحث باسم الكتاب أو المؤلف" value="' + esc(BK.q) + '" oninput="App.bookQ(this.value)">' +
       '<div class="bk-cats">';
     h += '<button class="chip' + (BK.cat === 'الكل' ? ' on' : '') + '" onclick="App.bookCat(\'الكل\')">الكل <b>' + ar(total) + '</b></button>';
@@ -6399,7 +6397,7 @@
   var FIXES = [
     { k: ['شغل', 'عمل', 'اجتماع', 'مشروع', 'مذاكرة', 'امتحان', 'دراسة'], f: 'اعتبر وقت الصلاة موعدًا لا يؤجَّل، واترك ١٠ دقائق قبله.' },
     { k: ['نوم', 'نمت', 'صحيت', 'غفوة', 'سهر'], f: 'نم قبل الحادية عشرة، وضع المنبّه بعيدًا عن السرير. سترى الفرق في الفجر.' },
-    { k: ['مواصلات', 'طريق', 'سفر', 'مشوار', 'أتوبيس', 'عربية', 'تاكسي'], f: 'صلّي في أي مكان: التطبيق فيه القبلة والمواقيت، وخُد معاك سجادة صغيرة.' },
+    { k: ['مواصلات', 'طريق', 'سفر', 'مشوار', 'أتوبيس', 'عربية', 'تاكسي'], f: 'صلّي في أي مكان: التطبيق فيه القبلة والمواقيت، واحمل معك سجادة صغيرة.' },
     { k: ['أصحاب', 'صحابي', 'خروج', 'قعدة', 'قهوة', 'مطعم'], f: 'قل لأصحابك: «خمس دقائق وأعود». من يحترمك سينتظرك.' },
     { k: ['تليفون', 'موبايل', 'سوشيال', 'فيس', 'تيك', 'يوتيوب', 'انستجرام', 'لعبة', 'جيم'], f: 'اترك الهاتف في غرفة أخرى وقت الصلاة. هذا أنفع حل جرّبه الناس.' },
     { k: ['كسل', 'تعب', 'ملل', 'مزاج', 'زهقت', 'إحباط', 'ضغط'], f: 'ابدأ بالوضوء فقط. لا تفكّر في الصلاة كلها، فكّر في الخطوة التالية.' },
@@ -6581,7 +6579,7 @@
       '<button class="ask-yes" onclick="App.askYes()">صليت ✓</button>' +
       '<button class="ask-no" onclick="App.askNo()">لا</button>' +
       '</div>' +
-      '<button class="ask-later" onclick="App.askLater()">بعد شوية</button>' +
+      '<button class="ask-later" onclick="App.askLater()">لاحقًا</button>' +
       '<button class="ask-x" onclick="App.askClose()">إغلاق</button>' +
       '</div>';
     document.body.appendChild(d);
@@ -9040,7 +9038,7 @@
     var lab = document.getElementById('updP'), go = document.getElementById('updGo');
     var msg = why === 'perm'
       ? 'التطبيق غير مسموح له بالتثبيت. ستُفتح الإعدادات، فعّل «تثبيت التطبيقات من مصادر غير معروفة» ثم ارجع.'
-      : (why === 'nofile' ? 'ملف التحديث غير موجود. نزّله مرة أخرى.' : 'مقدرتش أفتح المثبّت. افتح الملف من مجلد التنزيلات.');
+      : (why === 'nofile' ? 'ملف التحديث غير موجود. نزّله مرة أخرى.' : 'تعذّر فتح المثبّت. افتح الملف من مجلد التنزيلات.');
     if (lab) lab.textContent = msg;
     if (go) { go.disabled = false; go.textContent = 'حاول مرة أخرى'; go.onclick = function () { var n = native(); try { n.downloadUpdate; } catch (e) {} }; }
     toast(msg);

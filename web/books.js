@@ -27,7 +27,7 @@ window.BOOKS = [
     u:'https://d1.islamhouse.com/data/ar/ih_books/single4/ar-tariq-alhijratayn-wabab-alsaeadatayn.pdf' },
   { id:'2827831', t:'محبة النبي صلى الله عليه وسلم', a:'علي خان موساييف', c:'السيرة النبوية', s:1606621,
     u:'https://d1.islamhouse.com/data/ar/ih_books/single_02/ar-ma7abt-alnabi.pdf' },
-  { id:'2833607', t:'رسول الأميين : بصائر صحة الإسلام', a:'هيثم طلعت', c:'السيرة النبوية', s:16582102,
+  { id:'2833607', t:'رسول الأميين: بصائر صحة الإسلام', a:'هيثم طلعت', c:'السيرة النبوية', s:16582102,
     u:'https://d1.islamhouse.com/data/ar/ih_books/single9/ar-rasul-alumiyiyn.pdf' },
   { id:'2846688', t:'منهج مخصص للدورات الشرعية القصيرة', a:'جمعية الدعوة و التعليم باللغات الأفريقية', c:'السيرة النبوية', s:7413018,
     u:'https://d1.islamhouse.com/data/ar/ih_books/chain-02/dawrat_alshareia/ar-curriculum-for-short-islamic-courses-creed.pdf' },
