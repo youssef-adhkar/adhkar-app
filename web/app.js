@@ -3664,17 +3664,28 @@
   function ayHl() { return loadJSON('ahl', {}); }
   function sName(n) { var s = surahName(n); return /^سورة/.test(s) ? s : 'سورة ' + s; }
   function pageMeta(p) {
-    var arr = pageAyahs(p), ns = [], first = null, last = null;
+    var arr = pageAyahs(p), first = null, last = null, groups = [], band = false;
     for (var i = 0; i < arr.length; i++) {
-      if (ns.indexOf(arr[i][0]) < 0) ns.push(arr[i][0]);
       if (i === 0) first = arr[i][1];
       last = arr[i][1];
+      if (arr[i][1] === 1) band = true;
+      var g = groups[groups.length - 1];
+      if (g && g.s === arr[i][0]) g.e = arr[i][1];
+      else groups.push({ s: arr[i][0], b: arr[i][1], e: arr[i][1] });
     }
-    var names = [], band = false;
-    for (var j = 0; j < ns.length; j++) names.push(sName(ns[j]));
-    for (var q = 0; q < arr.length; q++) if (arr[q][1] === 1) band = true;
-    var rg = first === null ? '' : (first === last ? 'الآية ' + ar(first) : 'الآيات ' + ar(first) + ' إلى ' + ar(last));
-    return { names: band ? '' : names.join(' · '), range: rg };
+    if (!arr.length) return { names: '', range: '' };
+    if (groups.length === 1) {
+      return {
+        names: band ? '' : sName(groups[0].s),
+        range: (first === last ? 'الآية ' + ar(first) : 'الآيات ' + ar(first) + ' إلى ' + ar(last))
+      };
+    }
+    var parts = [];
+    for (var j = 0; j < groups.length; j++) {
+      var gg = groups[j];
+      parts.push(surahName(gg.s) + ' ' + (gg.b === gg.e ? ar(gg.b) : ar(gg.b) + ' إلى ' + ar(gg.e)));
+    }
+    return { names: '', range: parts.join(' · ') };
   }
   function textPageHTML(p) {
     var arr = pageAyahs(p), pm = pageMeta(p), bms = ayBms(), hl = ayHl();
