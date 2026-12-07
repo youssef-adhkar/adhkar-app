@@ -8486,18 +8486,21 @@
     var cats = mwCats(), L = mwAll(), h = '', i;
     h += '<div class="screen"><div class="card bk-head"><div class="card-head"><h2>الموسوعة</h2><span class="chip-count">' + ar(L.length) + ' قول</span></div>' +
       '<div class="muted">أقوال وأحكام منقولة بنصها من مصادرها، ومع كل واحد الجهة والمصدر والتاريخ ورابط الأصل. مفيش تلخيص ولا صياغة من عندنا.</div>' +
+      mwbCard() +
       '<input id="mwq" class="tin bk-q" placeholder="ابحث في الموسوعة" value="' + esc(MW.q) + '" oninput="App.mwQ(this.value)">' +
       '<div class="bk-cats">';
     for (i = 0; i < cats.length; i++) h += '<button class="chip' + (MW.cat === cats[i] ? ' on' : '') + '" onclick="App.mwCat(\'' + esc(cats[i]) + '\')">' + esc(cats[i]) + '</button>';
-    h += '</div></div><div id="mwlist">' + mwList() + '</div></div>';
+    h += '</div></div><div id="mwfull">' + mwbResults() + '</div><div id="mwlist">' + mwList() + '</div></div>';
     $('#main').innerHTML = h;
+    mwbAfterRender();
   }
   V16API.mwReload = function () {
     S._mw = 0; S._mwSlow = 0; LZFAIL.mw = 0;
     try { var old = document.querySelectorAll('script[src*="mawsuah.js"]'); for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]); } catch (e) {}
     renderMawsuah();
   };
-  V16API.mwQ = function (v) { MW.q = v; MW.lim = 12; var g = document.getElementById('mwlist'); if (g) g.innerHTML = mwList(); };
+  V16API.mwQ = function (v) { MW.q = v; MW.lim = 12; var g = document.getElementById('mwlist'); if (g) g.innerHTML = mwList();
+    var g2 = document.getElementById('mwfull'); if (g2) g2.innerHTML = mwbResults(); };
   V16API.mwCat = function (c) { MW.cat = c; MW.lim = 12; renderMawsuah(); };
   V16API.mwMore = function () { MW.lim = (MW.lim || 12) + 12; var g = document.getElementById('mwlist'); if (g) g.innerHTML = mwList(); };
   V16API.mwShow = function (i) {
@@ -8538,6 +8541,306 @@
     try { window.open(b.u, '_blank'); } catch (e) {}
   };
 
+
+  /* ===== v26: الموسوعة الكاملة — تحميل مرة واحدة، تخزين على الجهاز، قراءة أوفلاين ===== */
+  var MWB = {
+    TAG: 'v20.26',
+    PARTS: [
+      { n: 'ch-01.json.gz', b: 3444138, c: 2245 },
+      { n: 'ch-02.json.gz', b: 767475, c: 592 },
+      { n: 'ch-03.json.gz', b: 560440, c: 509 },
+      { n: 'ch-04.json.gz', b: 980240, c: 812 },
+      { n: 'ch-05.json.gz', b: 2015253, c: 1308 },
+      { n: 'ch-06.json.gz', b: 1052412, c: 708 },
+      { n: 'ch-07.json.gz', b: 94002, c: 90 },
+      { n: 'ch-08.json.gz', b: 3582720, c: 2222 },
+      { n: 'ch-09.json.gz', b: 4611484, c: 3063 },
+      { n: 'ch-10.json.gz', b: 2359554, c: 1532 },
+      { n: 'ch-11.json.gz', b: 1585196, c: 1106 },
+      { n: 'ch-12.json.gz', b: 221107, c: 178 },
+      { n: 'ch-13.json.gz', b: 664963, c: 506 },
+      { n: 'ch-14.json.gz', b: 821040, c: 571 },
+      { n: 'ch-15.json.gz', b: 1848002, c: 1199 },
+      { n: 'ch-16.json.gz', b: 150498, c: 100 },
+      { n: 'ch-17.json.gz', b: 333834, c: 211 },
+      { n: 'ch-18.json.gz', b: 832794, c: 440 },
+      { n: 'ch-19.json.gz', b: 602039, c: 322 },
+      { n: 'ch-20.json.gz', b: 202007, c: 104 },
+      { n: 'ch-21.json.gz', b: 108900, c: 65 },
+      { n: 'ch-22.json.gz', b: 531785, c: 365 },
+      { n: 'ch-23.json.gz', b: 369154, c: 251 },
+      { n: 'ch-24.json.gz', b: 1278377, c: 726 },
+      { n: 'ch-25.json.gz', b: 1600313, c: 805 },
+      { n: 'ch-26.json.gz', b: 2578038, c: 1175 },
+      { n: 'ch-27.json.gz', b: 2349563, c: 1297 },
+      { n: 'ch-28.json.gz', b: 771359, c: 382 },
+      { n: 'ch-29.json.gz', b: 1183807, c: 661 },
+      { n: 'ch-30.json.gz', b: 3927291, c: 2559 }
+    ],
+    state: 'idle', got: 0, done: 0, err: '', spaceMsg: '', idx: 0, cache: {}, cacheName: ''
+  };
+  MWB.base = (function () { try { var b = localStorage.getItem('mwbBase'); if (b) return b; } catch (e) {} return 'https://github.com/youssef-adhkar/adhkar-app/releases/download/' + MWB.TAG + '/'; })();
+  MWB.total = 0; for (var _mb = 0; _mb < MWB.PARTS.length; _mb++) MWB.total += MWB.PARTS[_mb].b;
+  function mwbMB(n) { return ar(Math.round(n / 1000000 * 10) / 10) + ' ميجا'; }
+  function mwbDB() {
+    return new Promise(function (res, rej) {
+      try {
+        var r = indexedDB.open('sakinah-mw', 1);
+        r.onupgradeneeded = function () { try { if (!r.result.objectStoreNames.contains('parts')) r.result.createObjectStore('parts'); } catch (e) {} };
+        r.onsuccess = function () { res(r.result); };
+        r.onerror = function () { rej(r.error || new Error('تعذّر فتح التخزين')); };
+      } catch (e) { rej(e); }
+    });
+  }
+  function mwbPut(k, v) {
+    return mwbDB().then(function (db) {
+      return new Promise(function (res, rej) {
+        var tx = db.transaction('parts', 'readwrite');
+        tx.objectStore('parts').put(v, k);
+        tx.oncomplete = function () { res(1); };
+        tx.onerror = function () { rej(tx.error || new Error('تعذّر الحفظ')); };
+      });
+    });
+  }
+  function mwbGet(k) {
+    return mwbDB().then(function (db) {
+      return new Promise(function (res, rej) {
+        var tx = db.transaction('parts', 'readonly'), rq = tx.objectStore('parts').get(k);
+        rq.onsuccess = function () { res(rq.result || null); };
+        rq.onerror = function () { rej(rq.error); };
+      });
+    });
+  }
+  function mwbDel(k) {
+    return mwbDB().then(function (db) {
+      return new Promise(function (res) {
+        var tx = db.transaction('parts', 'readwrite');
+        tx.objectStore('parts').delete(k);
+        tx.oncomplete = function () { res(1); };
+        tx.onerror = function () { res(0); };
+      });
+    });
+  }
+  function mwbGunzip(blob) {
+    if (typeof DecompressionStream === 'undefined' || !blob.stream) return Promise.reject(new Error('فك الضغط مش مدعوم على الجهاز'));
+    return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  }
+  function mwbLines(txt) { var a = txt.split('\n'), o = [], i; for (i = 0; i < a.length; i++) if (a[i].length > 2) o.push(a[i]); return o; }
+  function mwbVerify(blob, p) {
+    return blob.slice(0, 2).arrayBuffer().then(function (h) {
+      var b = new Uint8Array(h);
+      if (b[0] !== 31 || b[1] !== 139) throw new Error('الملف مش صالح');
+      return mwbGunzip(blob);
+    }).then(function (txt) {
+      var arr;
+      try { arr = JSON.parse(txt); } catch (e) { throw new Error('الملف تالف'); }
+      if (!arr || arr.length !== p.c) throw new Error('عدد المدخلات مش مطابق');
+      return 1;
+    });
+  }
+  function mwbClearAll() {
+    var jobs = [];
+    for (var i = 0; i < MWB.PARTS.length; i++) jobs.push(mwbDel('tmp:' + MWB.PARTS[i].n));
+    jobs.push(mwbDel('meta'));
+    return Promise.all(jobs);
+  }
+  function mwbCard() {
+    var h = '<div class="card mwb-card" id="mwbcard"><div class="mwb-h"><b>الموسوعة الكاملة</b><span class="mwb-n">' + ar(26104) + ' مدخل</span></div>';
+    if (MWB.state === 'ready') {
+      h += '<div class="mwb-ok">متاحة على الجهاز — بتفتح من غير نت.</div>' +
+        '<button class="btn mwb-btn2" onclick="App.mwbDelete()">حذف النسخة المحفوظة</button>';
+    } else if (MWB.state === 'downloading') {
+      h += '<div class="mwb-bar"><i id="mwbfill" style="width:' + Math.round(MWB.got / MWB.total * 100) + '%"></i></div>' +
+        '<div class="mwb-p" id="mwbp">' + ar(Math.round(MWB.got / MWB.total * 100)) + '٪ · ' + mwbMB(MWB.got) + ' من ' + mwbMB(MWB.total) + '</div>' +
+        '<div class="mwb-s">الـ' + ar(509) + ' المدمجة شغالة عادي أثناء التحميل.</div>';
+    } else if (MWB.state === 'failed') {
+      h += '<div class="mwb-err">التحميل وقف: ' + esc(MWB.err) + '</div>' +
+        '<div class="mwb-s">اللي نزل اتشال، والتحميل هيرجع من الأول.</div>' +
+        '<button class="btn btn-primary mwb-btn" onclick="App.mwbRetry()">أعد المحاولة</button>';
+    } else if (MWB.state === 'nospace') {
+      h += '<div class="mwb-err">' + esc(MWB.spaceMsg) + '</div>' +
+        '<div class="mwb-s">فضّي مساحة على الجهاز وبعدين جرّب تاني.</div>' +
+        '<button class="btn mwb-btn2" onclick="App.mwbRetry()">أعد المحاولة</button>';
+    } else {
+      h += '<div class="mwb-s">' + ar(MWB.PARTS.length) + ' باب · تحميل مرة واحدة، ' + mwbMB(MWB.total) + '، وبعدها الكورس كله بيشتغل من غير نت. الـ' + ar(509) + ' المدمجة شغالة من غير تحميل.</div>' +
+        '<button class="btn btn-primary mwb-btn" onclick="App.mwbStart()">تحميل ' + mwbMB(MWB.total) + '</button>';
+    }
+    h += '</div>';
+    return h;
+  }
+  function mwbPatchCard() {
+    var c = document.getElementById('mwbcard'); if (!c) return;
+    var p = c.parentNode; var tmp = document.createElement('div'); tmp.innerHTML = mwbCard(); p.replaceChild(tmp.firstChild, c);
+  }
+  function mwbProgressUI() {
+    var f = document.getElementById('mwbfill'), p = document.getElementById('mwbp');
+    var pc = Math.round(MWB.got / MWB.total * 100);
+    if (f) f.style.width = pc + '%';
+    if (p) p.textContent = ar(pc) + '٪ · ' + mwbMB(MWB.got) + ' من ' + mwbMB(MWB.total);
+  }
+  function mwbResults() {
+    if (!window.MWIDX || !MWIDX.t) { mwbIdxLoad(); return ''; }
+    var q = normAr(MW.q || ''), out = [], i, row;
+    if (!q) {
+      return '<div class="mwb-sec"><div class="mwb-sec-h">الموسوعة الكاملة · ' + ar(MWIDX.t.length) + ' مدخل</div>' +
+        '<div class="mwb-s">' + (MWB.state === 'ready' ? 'محفوظة على الجهاز — ابحث عادي.' : 'ابحث بالاسم، والنتيجة اللي مش محفوظة هتقولك إنها محتاجة التحميل.') + '</div></div>';
+    }
+    for (i = 0; i < MWIDX.t.length && out.length < 20; i++) {
+      row = MWIDX.t[i];
+      if (normAr(row[1]).indexOf(q) >= 0) out.push(row);
+    }
+    if (!out.length) return '<div class="mwb-sec"><div class="mwb-s">مفيش مدخل بالاسم ده في الكورس الكامل.</div></div>';
+    var h = '<div class="mwb-sec"><div class="mwb-sec-h">من الموسوعة الكاملة · ' + ar(out.length) + '</div>';
+    for (i = 0; i < out.length; i++) {
+      row = out[i];
+      var ready = MWB.state === 'ready';
+      h += '<div class="card mw-card mwb-row">' +
+        '<div class="mw-k">' + esc((MWIDX.ch[row[2]] || {}).k || '') + '</div>' +
+        '<div class="mw-t">' + esc(row[1]) + '</div>' +
+        '<div class="mwb-tag ' + (ready ? 'on' : '') + '">' + (ready ? 'محفوظ على الجهاز' : 'مش محمّل · يفتح بعد التحميل') + '</div>' +
+        '<div class="mw-foot"><button class="mw-go" onclick="App.mwbTap(\'' + esc(String(row[0])) + '\',' + (+row[2]) + ')">' + (ready ? 'عرض' : 'تحميل') + '</button></div>' +
+        '</div>';
+    }
+    return h + '</div>';
+  }
+  function mwbIdxLoad() {
+    if (MWB.idx) return; MWB.idx = 1;
+    var s = document.createElement('script');
+    s.src = 'data/mw-index.js';
+    s.onload = function () { var g = document.getElementById('mwfull'); if (g) g.innerHTML = mwbResults(); };
+    s.onerror = function () { MWB.idx = 0; };
+    document.body.appendChild(s);
+  }
+  function mwbAfterRender() { mwbIdxLoad(); mwbRestore(); }
+  function mwbRestore() {
+    if (MWB.state === 'ready' || MWB.state === 'downloading') return;
+    mwbGet('meta').then(function (m) {
+      if (m && m.done && m.tag === MWB.TAG) { MWB.state = 'ready'; mwbPatchCard(); var g = document.getElementById('mwfull'); if (g) g.innerHTML = mwbResults(); }
+    }).catch(function () {});
+  }
+  function mwbFail(msg) { MWB.state = 'failed'; MWB.err = msg; MWB.got = 0; return mwbClearAll().then(function () { mwbPatchCard(); var g = document.getElementById('mwfull'); if (g) g.innerHTML = mwbResults(); }); }
+  function mwbStart() {
+    if (MWB.state === 'downloading') return;
+    var need = MWB.total + 8 * 1048576;
+    var go = function () {
+      MWB.state = 'downloading'; MWB.got = 0; MWB.done = 0; MWB.err = '';
+      mwbPatchCard();
+      mwbClearAll().then(function () { return mwbRun(0); }).catch(function (e) { mwbFail(String(e && e.message || e)); });
+    };
+    try {
+      if (navigator.storage && navigator.storage.estimate) {
+        navigator.storage.estimate().then(function (est) {
+          var free = (est && est.quota ? est.quota - (est.usage || 0) : 0);
+          if (est && est.quota && free < need) {
+            MWB.state = 'nospace';
+            MWB.spaceMsg = 'محتاج ' + mwbMB(need) + ' مساحة فاضية، والمتاح ' + mwbMB(free) + '.';
+            mwbPatchCard(); return;
+          }
+          go();
+        }).catch(function () { go(); });
+        return;
+      }
+    } catch (e) {}
+    go();
+  }
+  function mwbRun(i) {
+    if (i >= MWB.PARTS.length) return mwbCommit();
+    var p = MWB.PARTS[i], base = 0, k;
+    for (k = 0; k < i; k++) base += MWB.PARTS[k].b;
+    return fetch(MWB.base + p.n + '?v=' + MWB.TAG, { cache: 'no-store' }).then(function (res) {
+      if (!res.ok) throw new Error('السيرفر رجّع ' + res.status);
+      if (!res.body || !res.body.getReader) {
+        return res.blob().then(function (b) { MWB.got = base + b.size; mwbProgressUI(); return b; });
+      }
+      var reader = res.body.getReader(), chunks = [], got = 0;
+      var pump = function () {
+        return reader.read().then(function (r) {
+          if (r.done) return new Blob(chunks);
+          chunks.push(r.value); got += r.value.length;
+          MWB.got = base + got; mwbProgressUI();
+          return pump();
+        });
+      };
+      return pump();
+    }).then(function (blob) {
+      if (blob.size !== p.b) throw new Error('الحجم اللي نزل (' + blob.size + ') مش زي المتوقع (' + p.b + ')');
+      return mwbVerify(blob, p).then(function () { return mwbPut('tmp:' + p.n, blob); });
+    }).then(function () { return mwbRun(i + 1); });
+  }
+  function mwbCommit() {
+    var jobs = [], i;
+    for (i = 0; i < MWB.PARTS.length; i++) {
+      jobs.push((function (p) {
+        return mwbGet('tmp:' + p.n).then(function (b) {
+          if (!b) throw new Error('جزء ناقص');
+          return mwbPut(p.n, b).then(function () { return mwbDel('tmp:' + p.n); });
+        });
+      })(MWB.PARTS[i]));
+    }
+    return Promise.all(jobs).then(function () {
+      return mwbPut('meta', { done: 1, tag: MWB.TAG, n: 26104 });
+    }).then(function () {
+      MWB.state = 'ready'; MWB.got = MWB.total;
+      mwbPatchCard();
+      var g = document.getElementById('mwfull'); if (g) g.innerHTML = mwbResults();
+    });
+  }
+  function mwbFind(chIdx, id) {
+    var p = MWB.PARTS[chIdx];
+    if (!p) return Promise.reject(new Error('الباب مش معروف'));
+    return mwbGet(p.n).then(function (b) {
+      if (!b) throw new Error('الباب مش محفوظ');
+      return mwbGunzip(b);
+    }).then(function (txt) {
+      var arr = JSON.parse(txt), j;
+      for (j = 0; j < arr.length; j++) if (String(arr[j].i) === String(id)) return arr[j];
+      throw new Error('المدخل مش موجود');
+    });
+  }
+  function mwbSheet(o) {
+    var old = document.getElementById('mwsheet'); if (old) old.parentNode.removeChild(old);
+    var h = '<div class="msheet on" id="mwsheet"><div class="ms-panel">' +
+      '<div class="ms-head"><h2>عرض</h2><button class="ms-x" onclick="App.mwClose()">إغلاق</button></div>' +
+      (o.__k ? '<div class="mw-k">' + esc(o.__k) + '</div>' : '') +
+      '<div class="mw-t">' + esc(o.t || '') + '</div>' +
+      (o.q ? '<div class="mw-q">السؤال: ' + esc(o.q) + '</div>' : '') +
+      '<div class="mw-a">' + esc(o.a || '') + '</div>' +
+      '<div class="mw-meta"><span class="mw-sh">' + esc(o.sh || '') + '</span>' +
+      '<span class="mw-src" data-lat>' + esc(o.src || '') + '</span>' +
+      '<span class="mw-d">' + mwDate(o.d) + '</span></div>' +
+      (o.u ? '<button class="btn btn-primary" style="margin-top:12px" onclick="App.mwbSrc(\'' + esc(o.u) + '\')">افتح الأصل</button>' : '') +
+      '</div></div>';
+    document.body.insertAdjacentHTML('beforeend', h);
+  }
+  var V26API = {
+    mwbStart: function () { mwbStart(); },
+    mwbRetry: function () { MWB.state = 'idle'; mwbPatchCard(); mwbStart(); },
+    mwbDelete: function () {
+      mwbClearAll().then(function () {
+        MWB.state = 'idle'; MWB.got = 0; mwbPatchCard();
+        var g = document.getElementById('mwfull'); if (g) g.innerHTML = mwbResults();
+      });
+    },
+    mwbTap: function (id, ch) {
+      if (MWB.state !== 'ready') {
+        var c = document.getElementById('mwbcard');
+        if (c) { c.scrollIntoView({ behavior: 'smooth', block: 'center' }); c.classList.add('mwb-flash'); setTimeout(function () { c.classList.remove('mwb-flash'); }, 1600); }
+        return;
+      }
+      mwbFind(+ch, String(id)).then(function (o) {
+        o.__k = ((window.MWIDX && MWIDX.ch && MWIDX.ch[+ch]) || {}).k || '';
+        mwbSheet(o);
+      }).catch(function (e) {
+        toast('تعذّر فتح المدخل: ' + String(e && e.message || e));
+      });
+    },
+    mwbSrc: function (u) {
+      try { if (window.Android && Android.openUrl) { Android.openUrl(u); return; } } catch (e) {}
+      try { window.open(u, '_blank'); } catch (e) {}
+    }
+  };
+
+  for (var _k26 in V26API) window.App[_k26] = V26API[_k26];
   for (var _k15 in V15API) window.App[_k15] = V15API[_k15];
   for (var _k16 in V16API) window.App[_k16] = V16API[_k16];
   for (var _k16b in V16B) window.App[_k16b] = V16B[_k16b];

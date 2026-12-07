@@ -558,3 +558,23 @@ html[data-paper="dark"] #viewer .mtext .an{ border-color:rgba(214,178,94,.45) !i
 /* التحديد في الوضعين النهاري والليلي: إطار على الزر نفسه بدل الشريحة القديمة */
 html:not([data-skin="ramadan"]) .nav button.on{ box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--brand) 45%, transparent) }
 html[data-theme="night"]:not([data-skin="ramadan"]) .nav button.on{ box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--gold) 55%, transparent) }
+
+/* ---------- v26: الموسوعة الكاملة ---------- */
+.mwb-card{margin-bottom:10px;border:1px solid rgba(233,203,123,.35)}
+.mwb-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:6px}
+.mwb-h b{font-size:.95rem}
+.mwb-n{font-size:.72rem;color:var(--ink3)}
+.mwb-s{font-size:.78rem;line-height:1.75;color:var(--ink2);margin:6px 0}
+.mwb-ok{font-size:.82rem;color:var(--brand);margin:2px 0 6px}
+.mwb-err{font-size:.82rem;line-height:1.7;color:#E4A3A3;margin:2px 0 6px}
+.mwb-btn{margin-top:6px;width:100%}
+.mwb-btn2{margin-top:6px;width:100%;background:transparent;border:1px solid var(--line)}
+.mwb-bar{height:8px;border-radius:999px;background:rgba(255,255,255,.10);overflow:hidden;margin:8px 0 6px}
+.mwb-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));border-radius:999px;transition:width .2s linear}
+.mwb-p{font-size:.78rem;color:var(--ink2)}
+.mwb-sec{margin:0 0 12px}
+.mwb-sec-h{font-size:.8rem;color:var(--gold);margin:4px 2px 8px}
+.mwb-row{padding:10px 12px}
+.mwb-tag{display:inline-block;font-size:.7rem;border:1px solid var(--line);border-radius:999px;padding:1px 9px;margin-top:6px;color:var(--ink3)}
+.mwb-tag.on{color:var(--brand);border-color:rgba(233,203,123,.5)}
+.mwb-flash{box-shadow:0 0 0 2px var(--gold)}
