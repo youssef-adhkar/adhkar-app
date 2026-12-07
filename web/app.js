@@ -5908,6 +5908,78 @@
      for that reason. If you change header or footer geometry, run
      test/mushaf-fit.js: it asserts the fitted font size and the line count for
      five pages against recorded values, and it fails loudly. */
+  /* v20.50: مقاس واحد لكل صفحات المصحف.
+     قبل كده كل صفحة كانت بتاخد أكبر مقاس يوصّل آخر كلمة لآخر الصندوق، فالصفحة
+     اللي فيها كلام أقل كانت بتطلع بخط أكبر وسطور أوسع — وده اللي المستخدم شافه
+     «الخط بيكبر ويصغّر من صفحة لصفحة». المقاس دلوقتي بيتحسب مرة واحدة على أكثف
+     صفحتين في المصحف، وكل الصفحات بتاخده زي المصحف المطبوع، وده كمان شال البحث
+     الثنائي (١٢ قياس ولayout للصفحة كلها) من كل قلب صفحة. */
+  var _mfx = {};
+  /* أكثف الصفحات: ٣٠ أكتر كلمات، ٥٥٢ أكتر حروف، ٢٩٣ أكتر سطور مرسومة */
+  var MFX_DENSE = [30, 293, 552];
+  function mfxKey(m, box) {
+    var fam = '';
+    try { fam = getComputedStyle(m).fontFamily || ''; } catch (e) {}
+    return 'mfx|' + (Math.round(box / 10) * 10) + '|' + fam + '|' + (document.documentElement.getAttribute('data-theme') || '') +
+      '|' + (document.documentElement.getAttribute('data-paper') || '');
+  }
+  function mfxStale() {
+    var m = document.querySelector('#viewer .mtext'), b = m && m.querySelector('.mpbody');
+    if (!m || !b) return true;
+    var box = b.clientHeight;
+    if (box < 120) return true;
+    return !_mfx[mfxKey(m, box)];
+  }
+  function mfxUsed(body) {
+    var w = body.querySelectorAll('.w'), an = body.querySelectorAll('.an');
+    var lw = w.length ? w[w.length - 1] : null, la = an.length ? an[an.length - 1] : null;
+    var top = body.getBoundingClientRect().top, h = 0;
+    if (lw) h = lw.getBoundingClientRect().bottom - top;
+    if (la) h = Math.max(h, la.getBoundingClientRect().bottom - top);
+    return h;
+  }
+  function mfxSearch(m, body, box) {
+    var lo = 0.62, hi = 2.20, best = lo, i, mid;
+    for (i = 0; i < 12; i++) {
+      mid = (lo + hi) / 2;
+      m.style.setProperty('font-size', mid.toFixed(3) + 'rem', 'important');
+      if (mfxUsed(body) <= box - 8) { best = mid; lo = mid; } else { hi = mid; }
+    }
+    return Math.floor(best * 100) / 100;
+  }
+  /* بيقيس أكثف الصفحات مرة واحدة على نفس الصندوق والخط، ويرجّع أصغر مقاس
+     يخلّي كل واحدة منهم تدخل من غير قص. */
+  function mfxMeasure(m, body, box) {
+    var keep = body.innerHTML, best = 0;
+    for (var q = 0; q < MFX_DENSE.length; q++) {
+      var frag = document.createElement('div');
+      frag.innerHTML = textPageHTML(MFX_DENSE[q]);
+      var nb = frag.querySelector('.mpbody');
+      if (!nb) continue;
+      body.innerHTML = nb.innerHTML;
+      var sz = mfxSearch(m, body, box);
+      if (!best || sz < best) best = sz;
+    }
+    body.innerHTML = keep;
+    return best || 1.0;
+  }
+  /* تأمين رخيص لكل قلب صفحة: قياس واحد. لو الصفحة طلعت أطول من الصندوق،
+     المقاس الموحّد بينزل للكل بدل ما آخر سطر يتقص. */
+  function mfxGuard() {
+    var m = document.querySelector('#viewer .mtext'), b = m && m.querySelector('.mpbody');
+    if (!m || !b) return;
+    var box = b.clientHeight;
+    if (box < 120) return;
+    var k = mfxKey(m, box), f = _mfx[k];
+    if (!f) { fitMushaf(); return; }        /* أول مرة: المقاس الموحّد من أكثف صفحة */
+    if (mfxUsed(b) <= box - 1) return;
+    var only = mfxSearch(m, b, box);
+    if (only > 0 && only < f) {
+      _mfx[k] = only;                       /* ينزل للكل، مش للصفحة دي لوحدها */
+      m.style.setProperty('font-size', only.toFixed(2) + 'rem', 'important');
+      S.vfit = only;
+    }
+  }
   function fitMushaf() {
     var m = document.querySelector('#viewer .mtext');
     if (!m) return;
@@ -5915,104 +5987,28 @@
     if (!body) return;
     var box = body.clientHeight;
     if (box < 120) return;
-    /* v20.28: مفيش إعادة قياس أثناء سحب الصفحة. كل قياس بيجبر المتصفح يعمل layout
-       للصفحة كلها (١٨ قياس في المرة)، وسحب المصحف كان بيقف بسبب ده. */
     if (document.querySelector('.mp-dragging')) { _fitPend = 1; return; }
-    var base = parseFloat(load('mfs', '1.42')) || 1.42;
-    var lh = parseFloat(load('mlh', '2.45')) || 2.45;
-    lh = Math.max(1.95, Math.min(2.18, lh));
-    /* v20.32: نتيجة الضبط بتتخزن مع الصفحة. البحث الثنائي تحت بيقيس الصفحة كلها
-       حوالي ٦٠ مرة، وكل قياس بيجبر المتصفح يعمل layout. الصفحة اللي اتظبطت قبل كده
-       بنفس المقاس والخط والثيم بتاخد نتيجتها على طول من غير أي قياس. */
-    var _fam = '';
-    try { _fam = getComputedStyle(m).fontFamily || ''; } catch (e0) {}
-    var _ck = (m.getAttribute('data-p') || '') + '|' + box + '|' + base + '|' + lh + '|' + _fam + '|' +
-      (document.documentElement.getAttribute('data-theme') || '') + '|' + (document.documentElement.getAttribute('data-paper') || '');
-    var _hit = _fitCache[_ck];
-    if (_hit) {
-      m.style.setProperty('font-size', _hit.fs, 'important');
-      m.style.setProperty('line-height', _hit.lh, 'important');
-      body.style.overflowY = _hit.ov;
-      S.vfit = parseFloat(_hit.fs);
-      _fitKey = m.getAttribute('data-p'); _fitTries = 0;
-      return;
-    }
-    var lhFin = lh;
+    var lh = parseFloat(load('mlh', '2.02')) || 2.02;
+    lh = Math.max(1.75, Math.min(2.30, lh));
     m.style.setProperty('line-height', lh.toFixed(2), 'important');
-    /* v20.32: آخر كلمة وآخر علامة آية بيتحددوا مرة واحدة قبل البحث. قبل كده كان
-       كل قياس بيعمل querySelectorAll للصفحة كلها مرتين — ٦٠ لفة × ٢ = ١٢٠ مسح
-       للـDOM في كل ضبط، وده اللي كان بيخلي فتح الصفحة وسحبها يتلخبطوا. */
-    var _wAll = body.querySelectorAll('.w'), _anAll = body.querySelectorAll('.an');
-    var _wLast = _wAll.length ? _wAll[_wAll.length - 1] : null;
-    var _anLast = _anAll.length ? _anAll[_anAll.length - 1] : null;
-    function used() {
-      /* the last ayah marker sits after the last word, so both count */
-      var top = body.getBoundingClientRect().top;
-      var h = 0;
-      if (_wLast) h = _wLast.getBoundingClientRect().bottom - top;
-      if (_anLast) h = Math.max(h, _anLast.getBoundingClientRect().bottom - top);
-      return h;
+    var k = mfxKey(m, box), f = _mfx[k];
+    if (!f) {
+      f = mfxMeasure(m, body, box);
+      /* المقاس بيتخزن بس بعد ما الخطوط تحمّل؛ قبل كده القياس بيكون على خط بديل */
+      var ready = true;
+      try { ready = !document.fonts || document.fonts.status === 'loaded'; } catch (e) {}
+      if (ready) _mfx[k] = f;
     }
-    /* v20.7: the floor used to be 1.0625rem. On a 430x980 test window that is
-       enough; on a real phone (360x800) pages 17 and 293 could not fit even at
-       the floor, fitMushaf gave up and set overflow-y:auto, and the reader
-       scrolled. The page must fit the screen, so the search may go smaller. */
-    var hi = Math.min(3.0, Math.max(1.45, base) * 2.0), lo = 0.70, best = lo, i, mid;
-    var ov = body.style.overflow;
-    body.style.overflow = 'visible';
-    for (i = 0; i < 14; i++) {
-      mid = (lo + hi) / 2;
-      m.style.setProperty('font-size', mid.toFixed(3) + 'rem', 'important');
-      if (used() <= box - 2) { best = mid; lo = mid; } else { hi = mid; }
+    m.style.setProperty('font-size', f.toFixed(2) + 'rem', 'important');
+    body.style.overflowY = '';
+    S.vfit = f;
+    /* تأمين رخيص: قياس واحد لكل صفحة. لو صفحة طلعت أطول من أكثف صفحة اتقاس
+       عليها المقاس (مش المفروض)، بتتظبط لوحدها بدل ما تتقص. */
+    if (mfxUsed(body) > box + 1) {
+      var only = mfxSearch(m, body, box);
+      if (only < f) { m.style.setProperty('font-size', only.toFixed(2) + 'rem', 'important'); S.vfit = only; }
     }
-    best = Math.floor(best * 20) / 20;
-    m.style.setProperty('font-size', best.toFixed(2) + 'rem', 'important');
-    var guard = 0;
-    while (guard++ < 30) {
-      m.style.setProperty('font-size', (best + 0.05).toFixed(2) + 'rem', 'important');
-      if (used() > box - 2) { m.style.setProperty('font-size', best.toFixed(2) + 'rem', 'important'); break; }
-      best += 0.05;
-    }
-    for (var sd = 0; sd < 6; sd++) {
-      m.style.setProperty('font-size', best.toFixed(2) + 'rem', 'important');
-      if (used() <= box - 4) break;
-      best = Math.max(0.70, best - 0.05);
-    }
-    var fsPx = best * 16, slackPx = box - used();
-    var nLines = Math.max(1, Math.round(used() / (fsPx * lh)));
-    if (slackPx > 8 && nLines > 1) {
-      var addLh = (slackPx / nLines) / fsPx;
-      var nlh = Math.min(2.9, lh + addLh), k;
-      m.style.setProperty('line-height', nlh.toFixed(3), 'important');
-      for (k = 0; k < 14; k++) {
-        if (used() <= box - 2) break;
-        nlh = Math.max(lh, nlh - 0.03);
-        m.style.setProperty('line-height', nlh.toFixed(3), 'important');
-        if (nlh <= lh) break;
-      }
-      m.style.setProperty('line-height', nlh.toFixed(3), 'important');
-      lhFin = nlh;
-    }
-    body.style.overflow = ov;
-    var _ovy = (used() > box + 1) ? 'auto' : '';
-    body.style.overflowY = _ovy;
-    S.vfit = best;
-    var pageKey = m.getAttribute('data-p');
-    if (pageKey !== _fitKey) { _fitKey = pageKey; _fitTries = 0; }
-    var gap = box - used();
-    /* النتيجة بتتخزن بس لما تكون مستقرة والخطوط حمّلت. أول ضبط بيحصل قبل ما الخط
-       يجهز وبيطلع مقاس تاني، فلو خزناه الصفحة هتفتح بمسافة سطور غلط بعد كده. */
-    try { if (window.__mpPrefetch) window.__mpPrefetch(); } catch (e6) {}
-    if (document.fonts && document.fonts.status === 'loaded' && ((gap > -3 && gap < 9) || _fitTries >= 4)) {
-      _fitCache[_ck] = { fs: best.toFixed(2) + 'rem', lh: lhFin.toFixed(3), ov: _ovy };
-      var _cks = [];
-      for (var _q in _fitCache) if (_fitCache.hasOwnProperty(_q)) _cks.push(_q);
-      if (_cks.length > 60) { for (var _r = 0; _r < _cks.length - 60; _r++) delete _fitCache[_cks[_r]]; }
-    }
-    if ((gap > 8 || gap < -2) && _fitTries < 4 && !(document.querySelector('.mp-dragging'))) {
-      _fitTries++;
-      requestAnimationFrame(function () { if (S.viewer) fitMushaf(); });
-    }
+    if (_fitPend) { _fitPend = 0; }
   }
   var _fitKey = '', _fitTries = 0, _fitPend = 0, _fitCache = {};
   var _fitT = [];
@@ -6103,8 +6099,12 @@
     var tp = $('#tpanel'); if (tp) tp.classList.remove('on');
     if (!(S.sel && S.sel.p === p)) shClose(true);
     try { var nn = native(); if (nn && nn.immersive) nn.immersive(true); } catch (e) {}
-    requestAnimationFrame(function () { fitPage(); setTimeout(fitPage, 80); });
-    setTimeout(fitPage, 320); setTimeout(fitPage, 900); setTimeout(fitPage, 1900); setTimeout(fitPage, 3400);
+    /* v20.50: المقاس بقى واحد لكل الصفحات ومتخزّن، فقلب الصفحة مش محتاج ضبط
+       خالص. الضبط بيتعاد بس أول مرة أو لما الصندوق أو الخط أو الثيم يتغيّر —
+       قبل كده كان بيتبعت ٦ مرات في كل قلب صفحة، وكل مرة بحث كامل بيقيس الصفحة
+       كلها، وده اللي كان بيخلي التقليب يتلخبط ويتأخر. */
+    mfxGuard();
+    if (mfxStale()) { requestAnimationFrame(fitPage); setTimeout(fitPage, 140); }
     try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (S.viewer) fitPage(); }); } catch (e) {}
   };
 
@@ -7016,12 +7016,12 @@
           var atEdge = (dx > 0) ? (BR.tx >= maxTx - 2) : (BR.tx <= -maxTx + 2);
           if (atEdge) {
             BR.z = 1; BR.tx = 0; BR.ty = 0;
-            V15API.bookStep(dx > 0 ? 1 : -1);
+            V15API.bookStep(dx < 0 ? 1 : -1);
           }
         }
         return;
       }
-      if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy)) V15API.bookStep(dx > 0 ? 1 : -1);
+      if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy)) V15API.bookStep(dx < 0 ? 1 : -1);
     }, { passive: true });
   }
   function brEl() {
@@ -9765,8 +9765,9 @@
          تقلب مرتين أو تقلب قبل ما الإصبع يوصل. */
       var lastDrag = Number((document.documentElement.dataset || {}).mpdrag || 0);
       if (Date.now() - lastDrag < 500) return;
-      /* mushaf order is right to left: dragging right brings the next page */
-      if (dx > 0) vStep(1); else vStep(-1);
+      /* v20.50: اتجاه واحد مع مناطق اللمس — السحب لليسار يجيب الصفحة اللي بعدها
+         (الثلث الشمال بيعمل vStep(1) باللمس)، والسحب لليمين بيرجّع */
+      if (dx < 0) vStep(1); else vStep(-1);
     }, { passive: true });
     var vPrev = $('#vPrev'), vNext = $('#vNext');
     if (vPrev) vPrev.addEventListener('click', function () { vStep(-1); });

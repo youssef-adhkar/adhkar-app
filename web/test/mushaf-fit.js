@@ -105,31 +105,57 @@ function serve() {
   ws.close(); ch.kill(); srv.close();
   try { fs.rmSync(DIR, { recursive:true, force:true }); } catch (e) {}
 
+  /* v20.50: the product rule changed. Every page is set at ONE fixed size —
+     the size at which the densest pages still fit — so the reader never sees the
+     type grow and shrink as it turns. Two things are asserted now:
+       1. every page renders at the same font size;
+       2. no page overflows or scrolls at either viewport.
+     The size itself is recorded, so a geometry change that silently shrinks the
+     type (bigger header, taller footer) still fails here. */
+  const sharedFs = (obj) => {
+    const s = new Set(PAGES.map(p => obj[p] && obj[p].fs));
+    return s.size === 1 ? [...s][0] : null;
+  };
+
   let narrowBad = 0;
+  const nFs = sharedFs(narrow);
   for (const p of PAGES) {
     const n = narrow[p];
     if (!n || n.scrolls) { narrowBad++; console.log('FAIL 360x800 page ' + p + ': ' + JSON.stringify(n) + ' (the page must fit the screen)'); }
+    else if (!nFs) { narrowBad++; console.log('FAIL 360x800 page ' + p + ': ' + JSON.stringify(n) + ' (pages must all share one font size)'); }
     else console.log('ok   360x800 page ' + p + ': ' + JSON.stringify(n));
   }
+  const wFs = sharedFs(got);
 
   if (process.argv.includes('--write')) {
-    fs.writeFileSync(BASE, JSON.stringify(got, null, 1) + '\n');
+    const out = {
+      '430x980': { fs: wFs, bodyH: got[PAGES[0]] && got[PAGES[0]].bodyH },
+      '360x800': { fs: nFs }
+    };
+    fs.writeFileSync(BASE, JSON.stringify(out, null, 1) + '\n');
     console.log('baseline written to ' + BASE);
-    console.log(JSON.stringify(got, null, 1));
-    process.exit(0);
+    console.log(JSON.stringify(out, null, 1));
+    process.exit(narrowBad || !wFs ? 1 : 0);
   }
   if (!fs.existsSync(BASE)) { console.error('no baseline at ' + BASE + '; run with --write'); process.exit(2); }
   const base = JSON.parse(fs.readFileSync(BASE, 'utf8'));
   let bad = 0;
-  for (const p of PAGES) {
-    const a = base[p], b = got[p];
-    if (!a) { console.log('page ' + p + ': no baseline entry (new page?)'); bad++; continue; }
-    const diff = Object.keys(a).filter(k => a[k] !== b[k]).map(k => k + ' ' + a[k] + ' -> ' + b[k]);
-    if (diff.length) { bad++; console.log('FAIL page ' + p + ': ' + diff.join(', ')); }
-    else console.log('ok   page ' + p + ': ' + JSON.stringify(b));
+  if (!wFs) {
+    bad++;
+    console.log('FAIL 430x980: pages do not share one font size: ' +
+      JSON.stringify(PAGES.map(p => [p, got[p] && got[p].fs])));
+  } else if (!base['430x980'] || base['430x980'].fs !== wFs) {
+    bad++;
+    console.log('FAIL 430x980: fixed font size ' + (base['430x980'] && base['430x980'].fs) + ' -> ' + wFs);
+  } else {
+    console.log('ok   430x980: every page at ' + wFs + 'px, box ' + (got[PAGES[0]] && got[PAGES[0]].bodyH) + 'px');
   }
-  if (bad) { console.log('\n' + bad + ' page(s) reflowed. The printed line count is part of the product: fix the geometry, do not update the baseline.'); process.exit(1); }
+  if (nFs && base['360x800'] && base['360x800'].fs !== nFs) {
+    bad++;
+    console.log('FAIL 360x800: fixed font size ' + base['360x800'].fs + ' -> ' + nFs);
+  }
+  if (bad) { console.log('\n' + bad + ' failure(s). One fixed size for every page, big enough to keep the densest page inside the box: fix the geometry, do not update the baseline.'); process.exit(1); }
   if (narrowBad) { console.log('\n' + narrowBad + ' page(s) do not fit a 360x800 screen. The page must fit the screen with nothing to scroll.'); process.exit(1); }
-  console.log('\nall ' + PAGES.length + ' pages match the baseline, and all ' + PAGES.length + ' fit 360x800 with no scroll');
+  console.log('\nall ' + PAGES.length + ' pages share one font size at both viewports, and all fit 360x800 with no scroll');
   process.exit(0);
 })();
