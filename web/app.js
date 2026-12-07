@@ -9033,7 +9033,8 @@
         '<button class="btn mwb-btn2" onclick="App.mwbDelete()">حذف النسخة المحفوظة</button>';
     } else if (MWB.state === 'downloading') {
       h += '<div class="mwb-bar"><i id="mwbfill" style="width:' + Math.round(MWB.got / MWB.total * 100) + '%"></i></div>' +
-        '<div class="mwb-p" id="mwbp">' + ar(Math.round(MWB.got / MWB.total * 100)) + '٪ · ' + mwbMB(MWB.got) + ' من ' + mwbMB(MWB.total) + '</div>' +
+        '<div class="mwb-p" id="mwbp">' + ar(Math.round(mwbShown() / MWB.total * 100)) + '٪ · ' + mwbMB(mwbShown()) + ' من ' + mwbMB(MWB.total) + '</div>' +
+        '<div class="mwb-s" id="mwbcur"></div>' +
         '<div class="mwb-s">الـ' + ar(509) + ' المدمجة شغالة عادي أثناء التحميل.</div>';
     } else if (MWB.state === 'failed') {
       h += '<div class="mwb-err">التحميل وقف: ' + esc(MWB.err) + '</div>' +
@@ -9060,12 +9061,41 @@
   function mwbPatchCard() {
     var c = document.getElementById('mwbcard'); if (!c) return;
     var p = c.parentNode; var tmp = document.createElement('div'); tmp.innerHTML = mwbCard(); p.replaceChild(tmp.firstChild, c);
+    if (MWB.state === 'downloading') mwbProgressUI();
+  }
+  /* v20.39: الشريط كان بيتحرك بس لما باب كامل يخلص، والباب الواحد بياخد دقيقة أو
+     أكتر، فالشاشة كانت بتبان واقفة. بقى بيقرا نسبة الملف اللي بينزل من الداونلودر
+     نفسه، وبيقول اسم الباب اللي شغال عليه. لو الداونلودر ما بلّغناش بنسبة، بنقول
+     الباب بس من غير رقم مخترع. */
+  function mwbShown() {
+    var g = MWB.got, c = MWB.cur;
+    if (c && c.name && c.size) g += Math.round(c.size * (c.pct || 0) / 100);
+    if (g > MWB.total) g = MWB.total;
+    return g;
   }
   function mwbProgressUI() {
-    var f = document.getElementById('mwbfill'), p = document.getElementById('mwbp');
-    var pc = Math.round(MWB.got / MWB.total * 100);
+    var f = document.getElementById('mwbfill'), p = document.getElementById('mwbp'), q = document.getElementById('mwbcur');
+    var shown = mwbShown(), pc = Math.round(shown / MWB.total * 100);
     if (f) f.style.width = pc + '%';
-    if (p) p.textContent = ar(pc) + '٪ · ' + mwbMB(MWB.got) + ' من ' + mwbMB(MWB.total);
+    if (p) p.textContent = ar(pc) + '٪ · ' + mwbMB(shown) + ' من ' + mwbMB(MWB.total);
+    if (q) {
+      var c = MWB.cur || {}, at = -1, k;
+      for (k = 0; k < MWB.PARTS.length; k++) if (MWB.PARTS[k].n === c.name) at = k;
+      q.textContent = at < 0 ? '' : ('باب ' + ar(at + 1) + ' من ' + ar(MWB.PARTS.length) + (c.pct ? ' · ' + ar(c.pct) + '٪' : ''));
+    }
+  }
+  var _mwbT = 0;
+  function mwbWatchStop() { if (_mwbT) { clearInterval(_mwbT); _mwbT = 0; } }
+  function mwbWatchStart() {
+    mwbWatchStop();
+    _mwbT = setInterval(function () {
+      if (MWB.state !== 'downloading') { mwbWatchStop(); return; }
+      var c = MWB.cur;
+      if (!c || !c.name) return;
+      var st = dlState(), act = (st && st.active) || [], i, pc = -1;
+      for (i = 0; i < act.length; i++) if (act[i] && act[i].name === c.name) pc = act[i].pct;
+      if (pc >= 0 && pc !== c.pct) { c.pct = pc; mwbProgressUI(); }
+    }, 700);
   }
   function mwbResults() {
     if (!window.MWIDX || !MWIDX.t) { mwbIdxLoad(); return ''; }
@@ -9109,6 +9139,7 @@
   }
   /* v20.34: الفشل مش بيمسح اللي نزل */
   function mwbFail(msg) {
+    mwbWatchStop();
     MWB.state = 'failed'; MWB.err = msg;
     return Promise.resolve().then(function () { mwbPatchCard(); var g = document.getElementById('mwfull'); if (g) g.innerHTML = mwbResults(); });
   }
@@ -9117,7 +9148,9 @@
     var need = MWB.total + 8 * 1048576;
     var go = function () {
       MWB.state = 'downloading'; MWB.got = 0; MWB.done = 0; MWB.err = '';
+      MWB.cur = { name: '', size: 0, pct: 0 };
       mwbPatchCard();
+      mwbWatchStart();
       /* v20.34: مفيش مسح. اللي نزل قبل كده بيفضل، والتحميل بيكمّل الناقص بس. */
       mwbClearTmp().then(function () { return mwbRun(0); }).catch(function (e) { mwbFail(String(e && e.message || e)); });
     };
@@ -9189,6 +9222,8 @@
     var attempt = function (left) {
       return mwbGet(p.n).then(function (have) {
         if (have) return 1;
+        MWB.cur = { name: p.n, size: p.b, pct: 0 };
+        mwbProgressUI();
         return mwbDlOne(p).then(function () { return mwbReadJson(p.n); }).then(function (txt) {
           var cnt = 0;
           try { var arr = JSON.parse(txt); cnt = arr.length; arr = null; } catch (e) { throw new Error('الملف نزل ناقص أو تالف'); }
@@ -9203,7 +9238,7 @@
           });
         });
       }).then(function () {
-        MWB.got = base + p.b; mwbProgressUI();
+        MWB.got = base + p.b; MWB.cur = { name: '', size: 0, pct: 0 }; mwbProgressUI();
       }).catch(function (e) {
         var msg = String((e && e.message) || e);
         /* الملف اللي على الجهاز مش سليم: بيتمسح، والمحاولة الجاية بتنزّله من الأول */
