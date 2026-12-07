@@ -143,3 +143,11 @@ Only segments that actually have an audio URL and no estimated timing (`!pp.seg.
 - Caveat: the font failure was forced by overriding `document.fonts.check`, not by removing a real font file; the real check reads true for both bundled faces in this browser.
 
 **Harness defect found while testing this.** This export harness builds its segment audio URLs as `http://127.0.0.1:<port>/tone.wav` and its server never had a `tone.wav`. Every earlier run of this harness therefore exported a silent track and still reported a finished file, so any earlier "export produced a file" result from it was a silent export. A real 2 s tone was added at the harness page root to get the success branch.
+
+### Update check and install path: read, no defect found
+Read: `updInfo` 11794, `App.updatePayload` 11926, `App.updateProgress` 11945, `App.updateDone` 11952, `App.checkUpdatesNow` 11978, `App.updateCheckFailed` 11995, `App.updateInstallBlocked` 12004. Native side: `Updates.smali` (fetch helper loops six attempts with connect and read timeouts and catches `Exception`), `Updates$3.smali` (download thread calls `updateDone(-2)` on a hash mismatch and `updateDone(...)` on completion).
+- The manifest is refused unless `sha256` is 64 hex characters, and an offer is kept until the installed code catches up.
+- A mismatch has its own sentence (the file will not install), a plain failure has its own, and the install-permission case says so and opens the settings screen instead of firing an intent that would bounce.
+- The manual check has a 9 s watchdog that distinguishes "you are on the latest version" from "no answer came back", which was the old lie.
+- A stalled download cannot hang the sheet silently: the native fetch has read and connect timeouts and a six-attempt loop, so it always ends in a `updateDone` call the page turns into a message with a retry button.
+- `updInfo`'s empty catch returns `{code:0}` when `versionInfo()` is corrupt, which makes the app *more* likely to offer an update, not less. Not a silent-harmful path.
