@@ -302,9 +302,66 @@
   }
 
   /* ---------------- wird / hifz ---------------- */
+  /* v20.44: الورد بقى بموضع محفوظ لكل واحد، مش محسوب من تاريخ ثابت. الموضع بيتقدّم
+     بس لما الورد يخلص؛ لو ما خلصش بيفضل مكانه بكره. */
+  function wirdCursor() {
+    var v = parseInt(load('wirdCursor', ''), 10);
+    return (isFinite(v) && v >= 0 && v < WIRD_TOTAL) ? v : -1;
+  }
+  function wirdHadHistory() {
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i) || '';
+        if (k.indexOf('wird') === 0 || k.indexOf('kh') === 0) return 1;
+      }
+    } catch (e) {}
+    return 0;
+  }
+  function wirdDayCount(day) {
+    var a = loadJSON('wird_' + day, []);
+    return Array.isArray(a) ? a.length : 0;
+  }
+  function wirdWhyLine() {
+    var mv = load('wirdMoved', '');
+    if (mv === '1') return 'الورد اتقدّم لأن ورد اليوم اللي فات خلص.';
+    if (mv === '0') return 'الورد واقف مكانه لأن ورد اليوم اللي فات ما خلصش.';
+    return 'لسه مفيش تقديم — الموضع بيتقدّم أول ما تخلص ورد اليوم.';
+  }
+  /* بيتنادى مرة واحدة في كل تشغيل، قبل أي حساب للورد */
+  function wirdAdvance() {
+    var today = dayKey(), cur = wirdCursor();
+    if (cur < 0) {
+      /* اللي عنده ورد قديم بيكمّل من مكانه الحالي عشان موضعه ما ينطش،
+         والتركيب الجديد بيبدأ من أول المصحف. */
+      var seed = wirdHadHistory() ? ((((dayNo() - WIRD_EPOCH) * wirdPerDay()) % WIRD_TOTAL) + WIRD_TOTAL) % WIRD_TOTAL : 0;
+      store('wirdCursor', String(seed));
+      store('wirdEvalDay', today);
+      store('wirdEvalDone', '0');
+      store('wirdMoved', 'new');
+      return;
+    }
+    var last = load('wirdEvalDay', '');
+    if (!last) { store('wirdEvalDay', today); store('wirdEvalDone', '0'); return; }
+    if (last === today) return;
+    var cnt = wirdDayCount(last), per = wirdPerDay();
+    var n = parseInt(load('wirdEvalN', '0'), 10);
+    if (!(n > 0)) n = cnt;
+    if (!(n > 0)) n = per;
+    var done = (load('wirdEvalDone', '0') === '1') || cnt >= per;
+    if (done) {
+      cur = (cur + n) % WIRD_TOTAL;
+      store('wirdCursor', String(cur));
+    }
+    store('wirdEvalDay', today);
+    store('wirdEvalDone', '0');
+    store('wirdMoved', done ? '1' : '0');
+  }
+  var _wirdAdv = 0;
   function wirdBase() {
-    var b = ((dayNo() - WIRD_EPOCH) * wirdPerDay()) % WIRD_TOTAL;
-    return ((b % WIRD_TOTAL) + WIRD_TOTAL) % WIRD_TOTAL;
+    if (!_wirdAdv) { _wirdAdv = 1; try { wirdAdvance(); } catch (e) {} }
+    var cur = wirdCursor();
+    if (cur < 0) cur = 0;
+    return ((cur % WIRD_TOTAL) + WIRD_TOTAL) % WIRD_TOTAL;
   }
   function wirdTarget() { return Math.min(WIRD_TOTAL, wirdPerDay() * (1 + wirdBlocks())); }
   function wirdPages() {
@@ -395,6 +452,8 @@
     var a = wirdDone(), i = a.indexOf(p);
     if (i >= 0) a.splice(i, 1); else a.push(p);
     store('wird_' + dayKey(), JSON.stringify(a));
+    /* v20.44: بنسجّل إن ورد النهاردة خلص في نفس اللحظة، عشان بكره يعرف يتقدّم */
+    if (a.length >= wirdTarget()) { store('wirdEvalDone', '1'); store('wirdEvalN', String(wirdPages().length)); }
     return a.indexOf(p) >= 0;
   }
   function memDone() { return memAllDone(); }
@@ -1162,6 +1221,7 @@
       '<div class="ward-pg main" onclick="App.openViewer(' + ni + ')">' +
       pgTile(pages[ni]) + '</div>' +
       '</div></div>' +
+      '<div class="ward-why">' + esc(wirdWhyLine()) + '</div>' +
       '<div class="ward-meta">' +
       '<div class="ring ward-ring">' + ringSVG(pct, 56, 5, 'var(--brand2)') + '<div class="val">' + ar(Math.round(pct * 100)) + '%</div></div>' +
       '<div class="ward-txt"><b>صفحات ' + ar(pages[0]) + ' إلى ' + ar(pages[wirdTarget() - 1]) + '</b><span>اضغط الصفحة لفتحها بالحجم الكامل، و«تم» لتسجيل الورد.</span></div>' +

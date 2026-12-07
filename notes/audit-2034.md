@@ -200,3 +200,9 @@ The encyclopedia's pre-download check asked `navigator.storage.estimate()` wheth
 Fix: new bridge method `freeSpace()` (StatFs on the app's own files directory, `getAvailableBytes`, returns "" on any exception), a page helper `devFree()` that returns -1 when it cannot tell, and `mwbStart` uses it before falling back to the old estimate path. The diagnostics card now prints `device free MB` on every run, so his next screenshot carries the real number.
 Harness (`/tmp/cdp/space43.js`, native stubbed): with 5 MB free the card says "محتاج ٤٩.٨ ميجا مساحة فاضية، والمتاح ٥ ميجا" and starts nothing; with 500 MB free the download starts (ch-01, ch-02, ch-03 in the log). No JS errors.
 Unproven on device: the StatFs call itself, which cannot run here; if it throws, the page falls back to exactly the behaviour he has now.
+
+## F10 — الورد كان مربوطًا بتاريخ ثابت (v20.44)
+`wirdBase()` كان يحسب الموضع من `WIRD_EPOCH` (4 ديسمبر 2026) × صفحات اليوم، فكل من ركّب التطبيق يبدأ من حيث يكون التقويم، لا من أول المصحف.
+الإصلاح: موضع محفوظ `wirdCursor` + يوم آخر تقييم `wirdEvalDay` + علم الاكتمال `wirdEvalDone` وعدد صفحات اليوم المكتمل `wirdEvalN`. الموضع يتقدم فقط إذا اكتمل اليوم السابق، بمقدار صفحاته، ويلتف عند 603. المستخدم القديم بدون موضع يُزرع له موضع من القيمة القديمة، والتركيب الجديد يبدأ من صفحة 2.
+دليل المتصفح (`/tmp/cdp/wird44d.js`, render path: Chrome headless 430x980, app.js من المستودع): تركيب جديد → 0 وصفحات ٢–١٦؛ مستخدم قديم بلا موضع → 45 وصفحات ٤٧–٦١؛ يوم مكتمل → 0→15 وصفحات ١٧–٣١ وسطر «اتقدّم»؛ يوم غير مكتمل → يبقى 15 ونفس الصفحات وسطر «واقف»؛ 600+15 → 12؛ تخطي 9 أيام → تقدّم واحد فقط.
+غير مُثبت على الجهاز: زرع الموضع لمستخدم عنده ورد قديم على هاتفه، وتقدم الموضع بين يومين حقيقيين.
