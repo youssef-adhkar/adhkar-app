@@ -1229,19 +1229,11 @@
   function searchQuran(q) {
     var nq = normAr(q);
     if (nq.length < 2) return [];
-    var out = [], extra = [], pages = [];
-    for (var pk in QUR()) if (QUR().hasOwnProperty(pk)) pages.push(pk);
-    pages.sort(function (a, b) { return parseInt(a, 10) - parseInt(b, 10); });
-    for (var pi = 0; pi < pages.length; pi++) {
-      var arr = QUR()[pages[pi]];
-      for (var i = 0; i < arr.length; i++) {
-        var a = arr[i];
-        var inAyah = normAr(a[2]).indexOf(nq) >= 0;
-        var inTaf = normAr(a[3]).indexOf(nq) >= 0;
-        if (inAyah) out.push({ s: a[0], a: a[1], t: a[2], f: a[3], page: parseInt(pages[pi], 10) });
-        else if (inTaf) extra.push({ s: a[0], a: a[1], t: a[2], f: a[3], page: parseInt(pages[pi], 10), tm: 1 });
-        if (out.length >= 400) break;
-      }
+    var hits = SX.find('qur', q, 600), out = [], extra = [], i, r;
+    for (i = 0; i < hits.length; i++) {
+      r = hits[i].d;
+      if (normAr(r.t).indexOf(nq) >= 0) out.push({ s: r.s, a: r.a, t: r.t, f: r.f, page: r.page });
+      else extra.push({ s: r.s, a: r.a, t: r.t, f: r.f, page: r.page, tm: 1 });
       if (out.length >= 400) break;
     }
     if (out.length < 40) out = out.concat(extra.slice(0, 60 - out.length));
@@ -1798,12 +1790,14 @@
       var one = hadithByNo(parseInt(qd, 10));
       list = one ? [one] : [];
     } else if (q) {
-      var ql = q.toLowerCase(), f = [];
-      for (var i = 0; i < list.length; i++) {
-        var x = list[i];
-        var hay = x._h;
-        if (hay == null) hay = x._h = (x.text + ' ' + (x.sharh || '') + ' ' + (x.ref || '') + ' ' + (x.cat || '')).toLowerCase();
-        if (hay.indexOf(ql) >= 0) f.push(x);
+      /* v20.11: من الفهرس مباشرة، ومتجاهل التشكيل */
+      var cats0 = sunCats(), cat0 = (S.sunCat >= 0 && S.sunCat < cats0.length) ? cats0[S.sunCat] : '';
+      var ids0 = SX.find('had', q, 3000), f = [];
+      for (var i0 = 0; i0 < ids0.length; i0++) {
+        var x0 = HAD()[ids0[i0].d.i];
+        if (!x0) continue;
+        if (cat0 && x0.cat !== cat0) continue;
+        f.push(x0);
       }
       list = f;
     }
@@ -2167,21 +2161,21 @@
     var C = sec('ay', 'القرآن');
     if (nq.length >= 2) searchQuran(raw).forEach(function (r) { gsPush(C, r.tm ? 'القرآن (التفسير)' : 'القرآن', surahName(r.s) + ' · آية ' + ar(r.a), gsSnip(r.tm ? r.f : r.t, nq), function () { openAt(r.page, r.a); }); });
     var D = sec('adh', 'الأذكار');
-    DATA.forEach(function (c, ci) { c.items.forEach(function (it) { if (normAr(it.text).indexOf(nq) >= 0) gsPush(D, c.title, c.title, gsSnip(it.text, nq), function () { goCat(ci); }); }); });
+    SX.find('adh', raw, 400).forEach(function (h) { var it = h.d, c = DATA[it.ci]; if (!c) return; gsPush(D, c.title, c.title, gsSnip(it.text, nq), function () { goCat(it.ci); }); });
     var E = sec('had', 'الأحاديث');
-    HAD().forEach(function (h) { if (normAr(h.text + ' ' + (h.sharh || '')).indexOf(nq) >= 0) gsPush(E, h.grade || 'حديث', 'حديث رقم ' + ar(h.no), gsSnip(h.text, nq) + (h.ref ? ' (' + h.ref + ')' : ''), function () { S.sunTab = 0; go('sunnah'); setTimeout(function () { openHadith(h.no); }, 120); }); });
+    SX.find('had', raw, 400).forEach(function (r0) { var h = HAD()[r0.d.i]; if (!h) return; gsPush(E, h.grade || 'حديث', 'حديث رقم ' + ar(h.no), gsSnip(h.text, nq) + (h.ref ? ' (' + h.ref + ')' : ''), function () { S.sunTab = 0; go('sunnah'); setTimeout(function () { openHadith(h.no); }, 120); }); });
     var F = sec('nw', 'الأربعون النووية');
-    NAWAWI.forEach(function (h, k) { if (normAr(h.text + ' ' + (h.sharh || '')).indexOf(nq) >= 0) gsPush(F, 'الأربعون', 'حديث ' + ar(h.n), gsSnip(h.text, nq), function () { go('nawawi'); gsScrollTo('#main .hcard.nw', k); }); });
+    SX.find('naw', raw, 400).forEach(function (r1) { var h = NAWAWI[r1.d.i]; if (!h) return; gsPush(F, 'الأربعون', 'حديث ' + ar(h.n), gsSnip(h.text, nq), function () { go('nawawi'); gsScrollTo('#main .hcard.nw', r1.d.i); }); });
     var G = sec('riy', 'رياض الصالحين');
-    var RH = RIY().h; for (i = 0; i < RH.length; i++) { x = RH[i]; if (normAr(x[2]).indexOf(nq) >= 0) (function (x) { gsPush(G, 'رياض الصالحين', x[3] || 'حديث', gsSnip(x[2], nq), function () { RY.q = raw; RY.b = -1; RY.lim = 25; go('riyad'); }); })(x); }
+    SX.find('riy', raw, 400).forEach(function (r2) { var x2 = RIY().h[r2.d.i]; if (!x2) return; gsPush(G, 'رياض الصالحين', x2[3] || 'حديث', gsSnip(x2[2], nq), function () { RY.q = raw; RY.b = -1; RY.lim = 25; go('riyad'); }); });
     var H = sec('bk', 'الكتب');
-    (window.BOOKS || []).forEach(function (b) { if (normAr(b.t + ' ' + b.a + ' ' + b.c).indexOf(nq) >= 0) gsPush(H, b.c || 'كتاب', b.t, b.a, function () { BK.q = b.t; BK.cat = 'الكل'; go('books'); }); });
+    SX.find('bk', raw, 400).forEach(function (r3) { var b = (window.BOOKS || [])[r3.d.i]; if (!b) return; gsPush(H, b.c || 'كتاب', b.t, b.a, function () { BK.q = b.t; BK.cat = 'الكل'; go('books'); }); });
     var I = sec('nm', 'أسماء الله الحسنى');
-    NAMES99.forEach(function (n, k) { if (normAr(n.ar + ' ' + (n.mean || '')).indexOf(nq) >= 0) gsPush(I, 'الأسماء', n.ar, n.mean, function () { go('names'); gsScrollTo('#main .name-row', k); }); });
+    SX.find('nm', raw, 400).forEach(function (r4) { var n4 = NAMES99[r4.d.i]; if (!n4) return; gsPush(I, 'الأسماء', n4.ar, n4.mean, function () { go('names'); gsScrollTo('#main .name-row', r4.d.i); }); });
     var J = sec('du', 'الأدعية');
-    try { qDuas().forEach(function (d) { if (normAr(d.t).indexOf(nq) >= 0) gsPush(J, 'دعاء من القرآن', surahName(d.s) + ' · آية ' + ar(d.n), gsSnip(d.t, nq), function () { go('duas'); }); }); } catch (e) {}
+    try { SX.find('du', raw, 400).forEach(function (r5) { var d = qDuas()[r5.d.i]; if (!d) return; gsPush(J, 'دعاء من القرآن', surahName(d.s) + ' · آية ' + ar(d.n), gsSnip(d.t, nq), function () { go('duas'); }); }); } catch (e) {}
     var K = sec('se', 'السيرة');
-    (SEERAH2.length ? SEERAH2 : SEERAH).forEach(function (s, k) { if (normAr(s.t + ' ' + s.x).indexOf(nq) >= 0) gsPush(K, s.y || 'السيرة', s.t, gsSnip(s.x, nq), function () { S.sunTab = 2; go('sunnah'); gsScrollTo('#selist .se-card', k); }); });
+    SX.find('se', raw, 400).forEach(function (r6) { var s6 = (SEERAH2.length ? SEERAH2 : SEERAH)[r6.d.i]; if (!s6) return; gsPush(K, s6.y || 'السيرة', s6.t, gsSnip(s6.x, nq), function () { S.sunTab = 2; go('sunnah'); gsScrollTo('#selist .se-card', r6.d.i); }); });
     var L = sec('rc', 'القرّاء');
     RECS.forEach(function (r) { if (normAr(r.n).indexOf(nq) >= 0) gsPush(L, 'قارئ', String(r.n).replace(/\s*[(（][^)）]*[)）]\s*/g, ''), '', function () { go('audio'); }); });
     return S2;
@@ -10297,6 +10291,151 @@
 
   })();
   try { window.__noCurl = true; } catch (e) {}
+
+  /* ================= v20.11: فهرس بحث واحد =================
+     قبل كده كل حرف في خانة البحث كان بيعيد تطبيع نص المكتبة كله (أكتر من ١١ ألف
+     حديث و٦٢٣٦ آية) ويقارن من الأول. دلوقتي الفهرس بيتعمل مرة واحدة في الخلفية
+     على دفعات صغيرة، والبحث بيسأل الفهرس: كلمة ← أرقام السجلات ← تأكيد العبارة.
+     كمان البحث بقى يتجاهل التشكيل، فالحديث المشكول بيتلاقى بالكلمة العادية. */
+  var SX = (function () {
+    var SC = {}, DEF = null, QF = null, AF = null;
+    function nz(s) { return normAr(String(s == null ? '' : s)); }
+    function tok(n) {
+      var out = [], cur = '', i, c;
+      for (i = 0; i < n.length; i++) {
+        c = n.charCodeAt(i);
+        if ((c >= 0x0621 && c <= 0x064A) || (c >= 0x0660 && c <= 0x0669) || (c >= 0x30 && c <= 0x39)) cur += n.charAt(i);
+        else if (cur) { out.push(cur); cur = ''; }
+      }
+      if (cur) out.push(cur);
+      return out;
+    }
+    function QFLAT() {
+      if (QF) return QF;
+      var q = QUR(), ks = [], k;
+      for (k in q) if (q.hasOwnProperty(k)) ks.push(k);
+      ks.sort(function (a, b) { return parseInt(a, 10) - parseInt(b, 10); });
+      QF = [];
+      for (var ki = 0; ki < ks.length; ki++) {
+        var arr = q[ks[ki]], pg = parseInt(ks[ki], 10);
+        for (var i = 0; i < arr.length; i++) {
+          var a = arr[i];
+          QF.push({ s: a[0], a: a[1], t: a[2], f: a[3] || '', page: pg, n: nz((a[2] || '') + ' ' + (a[3] || '')) });
+        }
+      }
+      return QF;
+    }
+    function AFLAT() {
+      if (AF) return AF;
+      AF = [];
+      for (var ci = 0; ci < DATA.length; ci++) {
+        var it = DATA[ci].items || [];
+        for (var i = 0; i < it.length; i++) AF.push({ ci: ci, i: i, text: it[i].text });
+      }
+      return AF;
+    }
+    function defs() {
+      if (DEF) return DEF;
+      DEF = {
+        had: { src: function () { return HAD(); }, norm: function (x) { return nz((x.text || '') + ' ' + (x.sharh || '') + ' ' + (x.ref || '') + ' ' + (x.cat || '')); }, d: function (x, i) { return { i: i }; } },
+        qur: { src: QFLAT, norm: function (x) { return x.n; }, d: function (x) { return x; } },
+        adh: { src: AFLAT, norm: function (x) { return nz(x.text); }, d: function (x) { return x; } },
+        naw: { src: function () { return NAWAWI; }, norm: function (x) { return nz((x.text || '') + ' ' + (x.sharh || '')); }, d: function (x, i) { return { i: i }; } },
+        riy: { src: function () { return RIY().h; }, norm: function (x) { return nz((x[2] || '') + ' ' + (x[3] || '')); }, d: function (x, i) { return { i: i }; } },
+        se: { src: function () { return SEERAH2.length ? SEERAH2 : SEERAH; }, norm: function (x) { return nz((x.t || '') + ' ' + (x.x || '')); }, d: function (x, i) { return { i: i }; } },
+        nm: { src: function () { return NAMES99; }, norm: function (x) { return nz((x.ar || '') + ' ' + (x.mean || '')); }, d: function (x, i) { return { i: i }; } },
+        du: { src: function () { try { return qDuas(); } catch (e) { return []; } }, norm: function (x) { return nz(x.t || ''); }, d: function (x, i) { return { i: i }; } },
+        bk: { src: function () { return window.BOOKS || []; }, norm: function (x) { return nz((x.t || '') + ' ' + (x.a || '') + ' ' + (x.c || '')); }, d: function (x, i) { return { i: i }; } }
+      };
+      return DEF;
+    }
+    function tick(name) {
+      var s = SC[name], t0 = Date.now(), x;
+      while (s.at < s.src.length && Date.now() - t0 < 10) {
+        x = s.src[s.at];
+        var n = s.norm(x), tk = tok(n), seen = tk.length ? Object.create(null) : null;
+        s.recs.push({ n: n, d: s.dd(x, s.at) });
+        for (var j = 0; j < tk.length; j++) {
+          var w = tk[j];
+          if (w.length < 2 || seen[w]) continue;
+          seen[w] = 1;
+          var a = s.post[w];
+          if (!a) { a = s.post[w] = []; s.words.push(w); }
+          a.push(s.at);
+        }
+        s.at++;
+      }
+      if (s.at < s.src.length) setTimeout(function () { tick(name); }, 0);
+      else { s.words.sort(); s.ready = true; s.src = null; }
+    }
+    function sc(name) {
+      var s = SC[name];
+      if (s) return s;
+      var d = defs()[name], src = d.src();
+      s = SC[name] = { recs: [], post: Object.create(null), words: [], ready: false, at: 0, src: src, norm: d.norm, dd: d.d };
+      if (src.length) tick(name); else s.ready = true;
+      return s;
+    }
+    function range(s, t) {
+      var w = s.words, lo = 0, hi = w.length, m;
+      while (lo < hi) { m = (lo + hi) >> 1; if (w[m] < t) lo = m + 1; else hi = m; }
+      var from = lo, to = from, n = 0;
+      while (to < w.length && w[to].lastIndexOf(t, 0) === 0) { n += s.post[w[to]].length; to++; }
+      return { from: from, to: to, n: n };
+    }
+    function linear(s, nq, limit) {
+      var out = [], i, n;
+      if (s.ready) {
+        for (i = 0; i < s.recs.length; i++) if (s.recs[i].n.indexOf(nq) >= 0) { out.push(s.recs[i]); if (out.length >= limit) break; }
+        return out;
+      }
+      for (i = 0; i < s.src.length; i++) {
+        n = s.norm(s.src[i]);
+        if (n.indexOf(nq) >= 0) { out.push({ n: n, d: s.dd(s.src[i], i) }); if (out.length >= limit) break; }
+      }
+      return out;
+    }
+    function find(name, q, limit) {
+      var s = sc(name), nq = nz(q), i, j, r;
+      limit = limit || 60;
+      if (nq.length < 2) return [];
+      var toks = tok(nq), use = [];
+      for (i = 0; i < toks.length; i++) if (toks[i].length >= 2) use.push(toks[i]);
+      if (!use.length) return [];
+      if (!s.ready || nq.length < 3) return linear(s, nq, limit);
+      var best = null;
+      for (i = 0; i < use.length; i++) {
+        r = range(s, use[i]);
+        if (!r.n) return [];
+        if (!best || r.n < best.n) best = r;
+      }
+      if (!best || best.n > 120000) return linear(s, nq, limit);
+      var ids = [], a;
+      for (i = best.from; i < best.to; i++) { a = s.post[s.words[i]]; for (j = 0; j < a.length; j++) ids.push(a[j]); }
+      ids.sort(function (x, y) { return x - y; });
+      var out = [], last = -1, id;
+      for (i = 0; i < ids.length; i++) {
+        id = ids[i];
+        if (id === last) continue;
+        last = id;
+        if (s.recs[id].n.indexOf(nq) >= 0) { out.push(s.recs[id]); if (out.length >= limit) break; }
+      }
+      return out;
+    }
+    function warm() {
+      var order = ['had', 'qur', 'adh', 'riy', 'naw', 'se', 'nm', 'du', 'bk'], k = 0;
+      function step() {
+        if (k >= order.length) return;
+        try { sc(order[k]); } catch (e) {}
+        k++;
+        setTimeout(step, 150);
+      }
+      setTimeout(step, 900);
+    }
+    try { warm(); } catch (e) {}
+    return { find: find, ready: function (n) { return !!(SC[n] && SC[n].ready); }, count: function (n) { return (SC[n] && SC[n].recs.length) || 0; } };
+  })();
+
 })();
 
 /* v20.3 — hidden diagnostics: 7 quick taps on the version label in About.
