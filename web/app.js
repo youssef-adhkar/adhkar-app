@@ -5649,12 +5649,18 @@
     }
     var lhFin = lh;
     m.style.setProperty('line-height', lh.toFixed(2), 'important');
+    /* v20.32: آخر كلمة وآخر علامة آية بيتحددوا مرة واحدة قبل البحث. قبل كده كان
+       كل قياس بيعمل querySelectorAll للصفحة كلها مرتين — ٦٠ لفة × ٢ = ١٢٠ مسح
+       للـDOM في كل ضبط، وده اللي كان بيخلي فتح الصفحة وسحبها يتلخبطوا. */
+    var _wAll = body.querySelectorAll('.w'), _anAll = body.querySelectorAll('.an');
+    var _wLast = _wAll.length ? _wAll[_wAll.length - 1] : null;
+    var _anLast = _anAll.length ? _anAll[_anAll.length - 1] : null;
     function used() {
       /* the last ayah marker sits after the last word, so both count */
       var top = body.getBoundingClientRect().top;
-      var ws = body.querySelectorAll('.w'), an = body.querySelectorAll('.an'), h = 0;
-      if (ws.length) h = ws[ws.length - 1].getBoundingClientRect().bottom - top;
-      if (an.length) h = Math.max(h, an[an.length - 1].getBoundingClientRect().bottom - top);
+      var h = 0;
+      if (_wLast) h = _wLast.getBoundingClientRect().bottom - top;
+      if (_anLast) h = Math.max(h, _anLast.getBoundingClientRect().bottom - top);
       return h;
     }
     /* v20.7: the floor used to be 1.0625rem. On a 430x980 test window that is
@@ -5706,7 +5712,8 @@
     var gap = box - used();
     /* النتيجة بتتخزن بس لما تكون مستقرة والخطوط حمّلت. أول ضبط بيحصل قبل ما الخط
        يجهز وبيطلع مقاس تاني، فلو خزناه الصفحة هتفتح بمسافة سطور غلط بعد كده. */
-    if (document.fonts && document.fonts.status === 'loaded' && gap > -3 && gap < 9) {
+    try { if (window.__mpPrefetch) window.__mpPrefetch(); } catch (e6) {}
+    if (document.fonts && document.fonts.status === 'loaded' && ((gap > -3 && gap < 9) || _fitTries >= 4)) {
       _fitCache[_ck] = { fs: best.toFixed(2) + 'rem', lh: lhFin.toFixed(3), ov: _ovy };
       var _cks = [];
       for (var _q in _fitCache) if (_fitCache.hasOwnProperty(_q)) _cks.push(_q);
@@ -5732,12 +5739,26 @@
   }
   function scheduleFit() {
     for (var q = 0; q < _fitT.length; q++) clearTimeout(_fitT[q]);
-    _fitT = [0, 160, 560].map(function (ms) { return setTimeout(fitWhenReady, ms); });
+    _fitT = [];
+    /* v20.32: الضبط بيبدأ بعد ما الخط يجهز. قبل كده كان بيتبعت ٤ مرات (rAF و٠
+       و١٦٠ و٥٦٠ مللي) وكل مرة بتبدأ بحث كامل بيقيس الصفحة ~٦٠ مرة. أول بحث
+       كان بيقع بعد ما المستخدم يبدأ يسحب، فيقف. دلوقتي بحث واحد بس، وبعد الخط. */
+    if (document.fonts && document.fonts.status !== 'loaded') return;
     requestAnimationFrame(fitWhenReady);
   }
   try {
     var _vb0 = document.getElementById('vBody');
-    if (_vb0 && window.MutationObserver) new MutationObserver(scheduleFit).observe(_vb0, { childList: true });
+    if (_vb0 && window.MutationObserver) new MutationObserver(function (recs) {
+      /* v20.32: صفحة الجنب اللي بتتحضّر للسحب مش صفحة جديدة على الشاشة،
+         فمش لازم تعمل إعادة ضبط للمقاس (كل ضبط بيمسح الصفحة كلها بالقياس). */
+      for (var i = 0; i < recs.length; i++) {
+        var an = recs[i].addedNodes || [];
+        for (var j = 0; j < an.length; j++) {
+          var el = an[j];
+          if (el.nodeType === 1 && !(el.classList && el.classList.contains('mp-nei'))) { scheduleFit(); return; }
+        }
+      }
+    }).observe(_vb0, { childList: true });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (S.viewer) scheduleFit(); });
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { if (S.viewer) scheduleFit(); });
   } catch (e) {}
@@ -11696,6 +11717,7 @@ var VPR = {
         delete pres[k];
       }
     }
+    try { window.__mpPrefetch = function () { prefetchLater(); }; } catch (e5) {}
     function prefetchLater() {
       if (preTimer) clearTimeout(preTimer);
       preTimer = setTimeout(function () { preTimer = 0; try { prefetchNow(); } catch (e1) {} }, 160);
