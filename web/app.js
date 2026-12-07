@@ -8706,8 +8706,9 @@
         '<div class="mwb-s">فضّي مساحة على الجهاز وبعدين جرّب تاني.</div>' +
         '<button class="btn mwb-btn2" onclick="App.mwbRetry()">أعد المحاولة</button>';
     } else {
-      h += '<div class="mwb-s">' + ar(MWB.PARTS.length) + ' باب · تحميل مرة واحدة، ' + mwbMB(MWB.total) + '، وبعدها الكورس كله بيشتغل من غير نت. الـ' + ar(509) + ' المدمجة شغالة من غير تحميل.</div>' +
-        '<button class="btn btn-primary mwb-btn" onclick="App.mwbStart()">تحميل ' + mwbMB(MWB.total) + '</button>';
+      /* v20.27: التحميل من GitHub بيتمنع من المتصفح نفسه (CORS على روابط الإصدارات)،
+         فزرار التحميل كان هيبقى زرار مش شغال. بنقول الحقيقة بدل ما نحط زرار ميت. */
+      h += '<div class="mwb-s">الـ' + ar(509) + ' المدمجة شغالة من غير نت. تحميل الـ' + ar(MWB.PARTS.length) + ' باب مش متاح في النسخة دي — التحميل محتاج نسخة جديدة.</div>';
     }
     h += '</div>';
     return h;
