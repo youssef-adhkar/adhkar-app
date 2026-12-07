@@ -12297,8 +12297,10 @@ var VPR = {
         return;
       }
       if (lab) lab.textContent = 'خلص التحميل، افتح المثبّت وكمّل.';
-      if (go) { go.disabled = false; go.textContent = 'افتح المثبّت'; go.onclick = function () { try { n.installUpdate(); } catch (e) {} }; }
-      try { n.installUpdate(); } catch (e) {}
+      /* v20.50: لو المثبّت رفض، الزر يقول كده بدل ما يفضل ساكت (F12) */
+      var openInst = function () { try { n.installUpdate(); } catch (e) { toast('تعذّر فتح المثبّت — نزّل التحديث تاني'); } };
+      if (go) { go.disabled = false; go.textContent = 'افتح المثبّت'; go.onclick = openInst; }
+      openInst();
     } else if (r === -2) {
       if (lab) lab.textContent = 'الملف اللي نزّلناه مش مطابق لبصمة التحقق، فمش هيتثبّت. جرّب تنزّله تاني.';
       if (go) { go.disabled = false; go.textContent = 'حاول مرة أخرى'; go.onclick = function () { App.updRetry(); }; }
