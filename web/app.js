@@ -702,6 +702,7 @@
   }
 
   function renderHome() {
+    diagAuto();
     var t = times(0), np = nextPrayer();
     var pills = '';
     for (var i = 0; i < 6; i++) {
@@ -805,7 +806,7 @@
         '<div class="adh-text" style="font-size:1.02rem;line-height:1.95;margin:0">' + esc(hd.text) + '</div>' +
         '<div class="muted" style="margin-top:10px">' + esc(hd.ref || '') + '</div></div>';
     }
-    $('#main').innerHTML = '<div class="screen">' + h + '</div>';
+    $('#main').innerHTML = '<div class="screen">' + diagHomeCard() + h + '</div>';
     var row = $('.times-row'), nowPill = $('.tp.now');
     if (row && nowPill) {
       var rr = row.getBoundingClientRect(), pp = nowPill.getBoundingClientRect();
@@ -2810,7 +2811,8 @@
     var o = document.getElementById('diagOut');
     if (o) o.textContent = DIAG.txt;
   }
-  function diagRun() {
+  function diagRun(cb) {
+    DIAG.cb = cb || null;
     var n = native(), t0 = Date.now();
     DIAG.txt = '';
     diagLine('t', new Date().toISOString());
@@ -2866,6 +2868,13 @@
     vpPickVideo(W, H, false).then(function (vc) {
       diagLine('codec', vc ? vc.codec : 'none');
       if (!vc) { diagLine('video', 'no codec on this device'); return; }
+      /* v20.37: بنقيس المسار اللي التصدير بيمشي فيه فعلاً، مش مسار مش موجود */
+      if (!vc.mp4) {
+        W = 720; H = 1280; FPS = 30; N = 3 * FPS;
+        cv.width = W; cv.height = H;
+        ctx = cv.getContext('2d', { alpha: false });
+        diagLine('video size', W + 'x' + H + '@' + FPS);
+      }
       return vpEncode(cv, ctx, N, FPS, function (i) {
         drew = i + 1;
         ctx.fillStyle = (i % 2) ? '#0b2d22' : '#0e3a2c';
@@ -2877,13 +2886,42 @@
       });
     }).catch(function (e) {
       diagLine('video ERR', String((e && e.message) || e) + ' pushed=' + drew + ' ms=' + (Date.now() - t0));
+    }).then(function () {
+      var f = DIAG.cb; DIAG.cb = null;
+      if (f) { try { f(); } catch (e) {} }
     });
+  }
+  /* v20.37: الجهاز بيقيس نفسه أول تشغيل بعد كل نسخة، من غير ما نطلب منه حاجة */
+  function diagAuto() {
+    var n = native();
+    if (!n || window.__diagBusy) return;
+    var code = '';
+    try { code = String(JSON.parse(n.versionInfo()).code || ''); } catch (e) { return; }
+    if (!code || load('diagCode', '') === code) return;
+    window.__diagBusy = 1;
+    store('diagCode', code);
+    diagRun(function () {
+      window.__diagBusy = 0;
+      store('diagLast', DIAG.txt);
+      if (S.screen === 'home') { try { renderHome(); } catch (e) {} }
+    });
+  }
+  function diagHomeCard() {
+    var t = load('diagLast', '');
+    if (!t) return '';
+    return '<div class="card"><div class="card-head"><h2>قياس الجهاز</h2>' +
+      '<button class="btn btn-ghost" onclick="App.diagCopyLast()">انسخ</button></div>' +
+      '<pre class="muted" style="white-space:pre-wrap;direction:ltr;text-align:left;font-size:11px;max-height:240px;overflow:auto">' + esc(t) + '</pre></div>';
+  }
+  function diagCopyLast() {
+    var t = load('diagLast', '');
+    try { native().copyText(t); toast('النتيجة اتنسخت'); } catch (e) { toast('النسخ مش متاح'); }
   }
   function diagCopy() {
     try { native().copyText(DIAG.txt); toast('النتيجة اتنسخت'); } catch (e) { toast('النسخ مش متاح'); }
   }
   (function diagAttach(t) {
-    if (window.App) { window.App.diagRun = diagRun; window.App.diagCopy = diagCopy; return; }
+    if (window.App) { window.App.diagRun = diagRun; window.App.diagCopy = diagCopy; window.App.diagCopyLast = diagCopyLast; return; }
     if ((t || 0) < 200) setTimeout(function () { diagAttach((t || 0) + 1); }, 25);
   })(0);
 
@@ -10631,6 +10669,14 @@ var VPR = {
       vpExportClip(false, true).then(function (r) {
         handed = 1; clearTimeout(wd);
         if (r && r.ok) return;
+        if (r && r.err === 'no-aac') {
+          /* v20.37: مفيش AAC على الجهاز، فمفيش mp4 من الصفحة. بنجهّزه بمُرمِّز الجهاز
+             بدل ما نسيب الوعد من غير تنفيذ. */
+          toast('الفيديو: بجهّزه بمُرمِّز الجهاز');
+          var first = (MS.list && MS.list.length) ? MS.list[0] : 1;
+          v17nativeVideo(MS.p, first, SY.url);
+          return;
+        }
         toast('التصدير وقف قبل الآخر. مفيش ملف اتبعت.');
       }).catch(function () { handed = 1; clearTimeout(wd); toast('التصدير وقف قبل الآخر. مفيش ملف اتبعت.'); });
     });
@@ -10874,8 +10920,9 @@ var VPR = {
       });
     }).catch(function (e) {
       var why = (e && e.message) ? String(e.message).slice(0, 60) : 'خطأ';
-      if (why === 'no-aac') toast('هذا الجهاز لا يدعم تجهيز الفيديو داخل التطبيق، جارٍ تجهيزه بالطريقة القديمة…');
-      else toast('تعذّر تجهيز الفيديو (' + why + ')');
+      /* v20.37: الرسالة القديمة كانت بتوعد بتجهيز بالطريقة القديمة وما بتنفّذش حاجة.
+         الفرع بقى يسيب القرار للمستدعي اللي عنده الآية والرابط. */
+      if (why !== 'no-aac') toast('تعذّر تجهيز الفيديو (' + why + ')');
       return { err: why };
     }).then(function (r) {
       VP.busy = false;
