@@ -5866,6 +5866,39 @@
     return-void
 .end method
 
+.method public keepOn(Z)V
+    .locals 3
+    .annotation runtime Landroid/webkit/JavascriptInterface;
+    .end annotation
+
+    :try_start_0
+    iget-object v0, p0, Lapp/youssef/adhkar/Bridge;->act:Landroid/app/Activity;
+
+    if-nez v0, :try_end_0
+
+    const/16 v1, 0x80
+
+    invoke-virtual {v0}, Landroid/app/Activity;->getWindow()Landroid/view/Window;
+
+    move-result-object v2
+
+    if-eqz p1, :cond_0
+
+    invoke-virtual {v2, v1}, Landroid/view/Window;->addFlags(I)V
+
+    goto :try_end_0
+
+    :cond_0
+    invoke-virtual {v2, v1}, Landroid/view/Window;->clearFlags(I)V
+    :try_end_0
+    .catch Ljava/lang/Exception; {:try_start_0 .. :try_end_0} :catch_0
+
+    return-void
+
+    :catch_0
+    return-void
+.end method
+
 .method public dlHas(Ljava/lang/String;)Ljava/lang/String;
     .locals 6
     .annotation runtime Landroid/webkit/JavascriptInterface;
@@ -6592,7 +6625,7 @@
     .annotation runtime Landroid/webkit/JavascriptInterface;
     .end annotation
 
-    const-string v0, ""
+    const-string v0, "ERR|badname"
 
     if-eqz p1, :cond_1
 
@@ -6621,6 +6654,8 @@
 
     invoke-direct {v2, v3, p1}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
 
+    const-string v0, "ERR|missing"
+
     invoke-virtual {v2}, Ljava/io/File;->exists()Z
 
     move-result v3
@@ -6628,6 +6663,8 @@
     if-eqz v3, :cond_1
 
     new-instance v3, Ljava/io/FileInputStream;
+
+    const-string v0, "ERR|read"
 
     invoke-direct {v3, v2}, Ljava/io/FileInputStream;-><init>(Ljava/io/File;)V
 

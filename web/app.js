@@ -9197,9 +9197,19 @@
     var n = native();
     if (!n || !n.mwRead) return Promise.reject(new Error('القراءة مش متاحة في النسخة دي'));
     return new Promise(function (res, rej) {
-      var v;
-      try { v = n.mwRead(name); } catch (e) { rej(e); return; }
-      if (!v || typeof v !== 'string' || v.length < 2) { rej(new Error('الملف مش موجود على الجهاز')); return; }
+      var v = '';
+      try { v = String(n.mwRead(name) || ''); } catch (e) { rej(new Error('القراءة فشلت: ' + name)); return; }
+      /* v20.42: الطبقة الأصلية بقت ترجّع السبب بدل سلسلة فاضية. الفاضي كان معناه
+         «الملف مش موجود» و«الملف موجود بس مش مقروء» في نفس الوقت، فالشاشة كانت
+         بتقول «مش موجود» والملف موجود فعلًا. */
+      if (v.indexOf('ERR|') === 0) {
+        var code = v.split('|')[1] || '';
+        if (code === 'missing') { rej(new Error('الملف مش موجود على الجهاز: ' + name)); return; }
+        if (code === 'read') { rej(new Error('الملف موجود بس مش مقروء: ' + name)); return; }
+        if (code === 'badname') { rej(new Error('اسم الملف مش صالح: ' + name)); return; }
+        rej(new Error('القراءة فشلت: ' + name)); return;
+      }
+      if (v.length < 2) { rej(new Error('الملف فاضي على الجهاز: ' + name)); return; }
       res(v);
     });
   }
@@ -9799,8 +9809,10 @@
       '<button class="vp-b" id="vpPlay">▮▮</button>' +
       '<button class="vp-b vp-prev" id="vpPrev">السابقة</button>' +
       '<button class="vp-b vp-next" id="vpNext">التالية</button>' +
-      '<button class="vp-b vp-sh" id="vpShare">مشاركة الفيديو</button>' +
+      '<button class="vp-b vp-sh" id="vpShare">احفظ الفيديو</button>' +
       '<button class="vp-b vp-x" id="vpX">إغلاق</button></div>' +
+      '<div id="vpNote" style="position:absolute;left:12px;right:12px;top:64px;z-index:9;text-align:center;font-size:12px;line-height:1.7;color:#e8d9a8;opacity:.85">التصدير بيسجّل بطول الآية، فسيب التطبيق مفتوح والشاشة شغالة.</div>' +
+      '<div id="vpDone" style="position:absolute;left:12px;right:12px;bottom:120px;z-index:9;text-align:center;font-size:12px;line-height:1.8;color:#e8d9a8;word-break:break-all"></div>' +
       '<div class="vp-err" id="vpErr"></div>' +
       '<div class="vp-busy" id="vpBusy"><div class="vp-busy-in"><div class="vp-spin"></div><div class="vp-bt" id="vpBt">نجهّز الفيديو…</div><div class="vp-bbar"><i id="vpBbar"></i></div></div></div>';
     e.innerHTML = h;
@@ -9814,7 +9826,7 @@
     /* v20.9: the button asks this phone what it can do, once, and takes the path that
        works there. An mp4 with real AAC when the page can make one; otherwise the
        native encoder as before, and we say plainly why. */
-    document.getElementById('vpShare').onclick = vpShareTap;
+    document.getElementById('vpShare').onclick = vpRecTap;
     vpPaint();
     vpPlay(0);
   }
@@ -10759,6 +10771,160 @@ var VPR = {
     if (k === 'encode' && typeof n === 'number' && N) return nm + ' — إطار ' + ar(n + 1) + ' من ' + ar(N);
     return nm;
   }
+  /* v20.42: مسار تصدير واحد. التسجيل بمُرمِّز الجهاز نفسه (MediaRecorder) من نفس
+     عنصر الصوت اللي المشغّل بيستخدمه، وبعدين الملف بيروح لمكان الحفظ على الجهاز.
+     المسار القديم (WebCodecs + muxer مكتوب بالإيد) سايبه في الملف تحت لكن مش مربوط
+     بأي زرار: بنرجع له لو webm طلع مشكلة في المشاركة عند حد. */
+  var VP_REC = { on: 0, el: null, rec: null, raf: 0 };
+  function vpRecMime() {
+    if (!window.MediaRecorder || !window.MediaRecorder.isTypeSupported) return '';
+    var m = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    for (var i = 0; i < m.length; i++) { try { if (MediaRecorder.isTypeSupported(m[i])) return m[i]; } catch (e) {} }
+    return '';
+  }
+  function vpRecStop(note) {
+    if (!VP_REC.on) return;
+    VP_REC.on = 0;
+    if (VP_REC.raf) { try { cancelAnimationFrame(VP_REC.raf); } catch (e) {} VP_REC.raf = 0; }
+    try { if (VP_REC.el) VP_REC.el.pause(); } catch (e) {}
+    try { var n = native(); if (n && n.keepOn) n.keepOn(false); } catch (e) {}
+    try { if (VP_REC.rec && VP_REC.rec.state !== 'inactive') VP_REC.rec.stop(); } catch (e) {}
+    if (note) toast(note);
+  }
+  function vpRecTap() {
+    if (VP.busy) return;
+    if (!vpGate()) return;
+    var n = native();
+    if (!n || !n.saveVideo) { toast('الحفظ على الجهاز مش متاح في النسخة دي'); return; }
+    var mime = vpRecMime();
+    if (!mime) { toast('الجهاز ده ما بيسجّلش فيديو من التطبيق'); return; }
+    var d = VP.data;
+    if (!d || !d.segs || !d.segs.length) { toast('جهّز الآيات الأول'); return; }
+    var W = 720, H = (VS.size === '1:1' ? 720 : 1280);
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var ctx = cv.getContext('2d', { alpha: false });
+    var st = null;
+    try { st = cv.captureStream(30); } catch (e) { st = null; }
+    if (!st) { toast('الشاشة دي ما تقدرش تسجّل فيديو'); return; }
+    var AC = window.AudioContext || window.webkitAudioContext;
+    var actx = null, dest = null, el = null;
+    try {
+      actx = new AC();
+      el = new Audio(); el.preload = 'auto'; el.crossOrigin = 'anonymous';
+      var src = actx.createMediaElementSource(el);
+      dest = actx.createMediaStreamDestination();
+      src.connect(dest); src.connect(actx.destination);
+      var tr = dest.stream.getAudioTracks();
+      for (var i2 = 0; i2 < tr.length; i2++) st.addTrack(tr[i2]);
+    } catch (e) { actx = null; dest = null; }
+    if (!actx || !dest || !el) { toast('ما قدرتش أوصّل صوت التلاوة بالتسجيل، فمفيش فيديو اتبعت.'); return; }
+    var rec;
+    try { rec = new MediaRecorder(st, { mimeType: mime, videoBitsPerSecond: 3000000 }); }
+    catch (e) { try { actx.close(); } catch (x) {} toast('المُرمِّز ما قبلش يبدأ التسجيل'); return; }
+    var geoms = [], segStart = [], tot = 0, k;
+    try {
+      /* v20.42: نفس حساب مدة الآية اللي المسار القديم كان بيستخدمه، عشان الصورة
+         والصوت يقفوا في نفس اللحظة. */
+      var segsR = d.segs.slice(0, 10);
+      for (k = 0; k < segsR.length; k++) {
+        var sg = segsR[k], bc = document.createElement('canvas'); bc.width = W; bc.height = H;
+        var w0 = [], j;
+        for (j = 0; j < sg.words.length; j++) w0.push(sg.text.slice(sg.words[j][0], sg.words[j][1]));
+        var ad = sg.est ? 0 : (sg.words.length ? (sg.words[sg.words.length - 1][3] || 0) : 0);
+        var dm = VS.dur ? VS.dur * 1000 : (ad || 6000);
+        geoms.push({ base: bc, geom: vpBase(bc, W, H, d, sg, w0, d.theme || 'night'), w: w0, dur: dm, times: vpTimes(sg, dm) });
+        segStart.push(tot); tot += dm;
+      }
+    } catch (e) { try { actx.close(); } catch (x) {} toast('ما قدرتش أجهّز الصفحات للتسجيل'); return; }
+    /* v20.42: لو المدة مش معروفة، التسجيل ما يقفش أبدًا. بنقف قبل ما نبدأ ونقول السبب. */
+    if (!(tot > 0)) { try { actx.close(); } catch (x) {} toast('مدة المقطع مش معروفة، فمفيش تسجيل. جرّب تجهّز الآيات تاني.'); return; }
+    var chunks = [], idx = 0, start = 0, finishing = 0;
+    VP.busy = true; VP_REC.on = 1; VP_REC.el = el; VP_REC.rec = rec;
+    var lab = document.getElementById('vpBt');
+    function fail(msg) { VP.busy = false; vpRecStop(msg || 'التسجيل وقف. مفيش فيديو اتبعت.'); }
+    function playSeg(i) {
+      if (!VP_REC.on) return;
+      if (i >= d.segs.length) { finish(); return; }
+      idx = i;
+      var sg = d.segs[i];
+      if (!sg.audio) { setTimeout(function () { playSeg(i + 1); }, Math.max(200, sg.dur)); return; }
+      try { el.src = sg.audio; el.currentTime = 0; } catch (e) {}
+      var pr = el.play();
+      if (pr && pr.catch) pr.catch(function () { fail('صوت التلاوة ما اشتغلش، فمفيش فيديو اتبعت.'); });
+    }
+    function draw() {
+      if (!VP_REC.on) return;
+      var t = Date.now() - start, i = 0;
+      while (i < geoms.length - 1 && t >= segStart[i] + geoms[i].dur) i++;
+      var g = geoms[i], sg = d.segs[i], lt = t - segStart[i], active = -1, w;
+      if (!g || !sg) { fail('التسجيل خرج عن الوقت المتوقع.'); return; }
+      for (w = 0; w < sg.words.length; w++) if (g.times[w] && g.times[w][0] <= lt && g.times[w][1] > lt) { active = w; break; }
+      if (active < 0) active = Math.min(2, sg.words.length - 1);
+      try { vpFrame(ctx, g.base, g.geom, g.w, active, lt, g.dur, g.times, lt, 1); } catch (e) {}
+      if (lab) lab.textContent = 'بنسجّل… ' + ar(Math.min(100, Math.round(t / tot * 100))) + '٪';
+      if (t >= tot) { finish(); return; }
+      VP_REC.raf = requestAnimationFrame(draw);
+    }
+    function finish() {
+      if (finishing) return;
+      finishing = 1;
+      VP.busy = false;
+      vpRecStop('');
+    }
+    rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
+    rec.onerror = function () { VP.busy = false; fail('المُرمِّز وقف في النص. مفيش فيديو اتبعت.'); };
+    rec.onstop = function () {
+      try { if (actx) actx.close(); } catch (e) {}
+      VP.busy = false;
+      var blob = new Blob(chunks, { type: mime.split(';')[0] });
+      if (!blob.size) { toast('التسجيل طلع فاضي، جرّب تاني'); return; }
+      var fr = new FileReader();
+      fr.onerror = function () { toast('ما قدرتش أقرا الملف اللي اتسجل'); };
+      fr.onload = function () {
+        var b64 = String(fr.result || '').split(',')[1] || '';
+        var ext = mime.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+        var nm = 'sakinah-' + Date.now() + '.' + ext;
+        var r = '';
+        try { r = String(n.saveVideo(nm, b64, mime.split(';')[0]) || ''); } catch (e) { r = 'ERR|call|' + e; }
+        var p = r.split('|'), box = document.getElementById('vpDone');
+        if (p[0] === 'OK') {
+          toast('الفيديو اتحفظ في Downloads/Sakinah');
+          if (box) box.innerHTML = '<div class="muted" style="direction:ltr;text-align:left;-webkit-user-select:text;user-select:text">' + esc(p[2]) +
+            '</div><div class="btn-row" style="margin-top:8px">' +
+            '<button class="btn btn-ghost" onclick="App.vpOpenSaved(\'' + esc(p[1]) + '\',\'' + esc(mime.split(';')[0]) + '\')">افتح الفيديو</button>' +
+            '<button class="btn btn-ghost" onclick="App.vpShareSaved(\'' + esc(nm) + '\')">شارك</button></div>';
+          window.__vpLastB64 = b64;
+        } else {
+          toast('الحفظ فشل: ' + (p[2] || r));
+          if (box) box.textContent = String(r).slice(0, 200);
+        }
+      };
+      fr.readAsDataURL(blob);
+    };
+    document.addEventListener('visibilitychange', function () {
+      if (VP_REC.on && document.hidden) fail('التسجيل وقف لأن التطبيق خرج من الشاشة. سيب التطبيق مفتوح وجرّب تاني.');
+    });
+    try { if (n.keepOn) n.keepOn(true); } catch (e) {}
+    start = Date.now();
+    rec.start(250);
+    if (lab) lab.textContent = 'بنسجّل…';
+    playSeg(0);
+    VP_REC.raf = requestAnimationFrame(draw);
+  }
+  App.vpOpenSaved = function (uri, mime) {
+    var n = native(), r = '';
+    try { r = String(n.openVideo(uri, mime) || ''); } catch (e) { r = 'ERR|call|' + e; }
+    if (!r) return;
+    if (r.split('|')[1] === 'no-player') toast('مفيش مشغّل فيديو على الجهاز');
+    else toast('مش قدرت أفتح الفيديو');
+  };
+  App.vpShareSaved = function (nm) {
+    var n = native(), b64 = window.__vpLastB64 || '';
+    if (!n || !n.shareFileBase64 || !b64) { toast('المشاركة مش متاحة'); return; }
+    try { n.shareFileBase64(nm, b64, nm.indexOf('.mp4') > 0 ? 'video/mp4' : 'video/webm'); toast('جاري المشاركة'); }
+    catch (e) { toast('تعذّرت المشاركة'); }
+  };
+  /* المسار القديم: WebCodecs + muxer مكتوب بالإيد. مش مربوط بأي زرار من 20.42. */
   function vpShareTap() {
     if (VP.busy) return;
     if (!vpGate()) return;

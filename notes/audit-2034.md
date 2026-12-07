@@ -166,3 +166,17 @@ Read: `adhanKey` 3165, `renderAdhanScreen` 3169, `adhanStop` 3194, `adhanPost` 3
 
 ### Regression check on the shipped 20.41 assets
 Auto-measure harness against /tmp/mwp after the 20.39/20.40 patches: ch-01 403 ms, 7,563,227 chars, 2,245 entries (expected 2,245); codec vp09.00.41.08, 720x1280@30, 90 frames pushed, flush resolved in 1,418 ms. No regression from the export guards or the progress line.
+
+## 20.42 (versionCode 83) - export rewritten to MediaRecorder, download diagnostics
+
+**Export.** One path, one button. `vpRecTap` records with the device's own `MediaRecorder` over `canvas.captureStream(30)` at 720x1280 (720x720 for 1:1), with the audio taken from an `Audio` element through `createMediaElementSource` into a `MediaStreamDestination` - no `fetch()` anywhere in the export. Segments play in order through that one element; the draw loop follows the wall clock and paints `vpBase`/`vpFrame` per frame. Segment duration uses the same rule the old path used (`VS.dur * 1000`, else the last word's end time, else 6000 ms), and a zero or unknown total stops before recording with a sentence instead of hanging.
+- `FLAG_KEEP_SCREEN_ON` for the duration through a new bridge method `keepOn(boolean)`.
+- Leaving the app while recording stops it with a message; the screen says before it starts that recording takes as long as the ayah and to keep the app open.
+- On stop: blob → base64 → `saveVideo` (MediaStore, Sakinah folder) as the primary action, with "افتح الفيديو" and "شارك" beside it. Every failure names its step: no recorder, no audio connection, recorder refused, empty recording, save failed.
+- The WebCodecs path (`vpExportClip`, `vpShareTap`) is still in the file, unreachable from any button, kept because a webm-only share may turn out to be a problem and the mp4 path is the fallback we would return to.
+
+**Download diagnostics.** `Bridge.mwRead` now returns `ERR|badname`, `ERR|missing` or `ERR|read` instead of an empty string that meant all three. The page turns each into a sentence naming the file. `Bridge$6` checks the gzip magic bytes (`1f 8b`) of the `.part` file before renaming it into place, so a body that is not a gzip chapter can no longer be named as one and pass `dlHas`.
+
+**Harness evidence** (`/tmp/cdp/rec42.js`, real MediaRecorder, real canvas, tone.wav audio, bridge stubbed): the button reads "احفظ الفيديو", the notice line is present, recording progressed 33% → 66% → 100% over the 3 s clip, `saveVideo` received `sakinah-<ts>.webm` with mime `video/webm` and a 1,289,568-char base64 payload, the screen then showed `Download/Sakinah/sakinah-<ts>.webm` with the open and share buttons, `keepOn` went true at the start and false at the end, and there were no JS errors.
+
+**Unproven on device:** the three native changes (mwRead codes, gzip check, keepOn) cannot run here; the save call was stubbed; and the real recitation audio path (a network URL through the element) was replaced in the harness by a local tone.

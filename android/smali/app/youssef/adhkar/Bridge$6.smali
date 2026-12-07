@@ -222,6 +222,29 @@
     .line 189
     :cond_3
     :goto_1
+    # v20.42: نتأكد إن اللي نزل ملف gzip فعلًا (1f 8b) قبل ما نسميه باسم الباب،
+    # لأن اللي مش gzip كان بيتسمى ويبان محمّل وبعدها القراءة بتفشل.
+    new-instance v0, Ljava/io/FileInputStream;
+    invoke-direct {v0, v1}, Ljava/io/FileInputStream;-><init>(Ljava/io/File;)V
+    const/4 v2, 0x2
+    new-array v2, v2, [B
+    invoke-virtual {v0, v2}, Ljava/io/FileInputStream;->read([B)I
+    move-result v3
+    invoke-virtual {v0}, Ljava/io/FileInputStream;->close()V
+    const/4 v4, 0x2
+    if-ne v3, v4, :bad
+    const/4 v3, 0x0
+    aget-byte v3, v2, v3
+    const/16 v4, 0x1f
+    if-ne v3, v4, :bad
+    const/4 v3, 0x1
+    aget-byte v3, v2, v3
+    const/16 v4, -0x75
+    if-ne v3, v4, :bad
+    goto :ok
+    :bad
+    goto :cond_2
+    :ok
     new-instance v0, Ljava/io/File;
 
     iget-object v2, p0, Lapp/youssef/adhkar/Bridge$6;->this$0:Lapp/youssef/adhkar/Bridge;
