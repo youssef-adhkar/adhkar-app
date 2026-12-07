@@ -11304,7 +11304,14 @@ var VPR = {
         }
         vpSaveDone(r, b64, nm, mime);
       };
-      fr.readAsDataURL(blob);
+      /* v20.53: webm من MediaRecorder بيطلع من غير مدة، فالمشغّل بيقول ٠:٠٠.
+         بنكتب المدة في الهيدر قبل ما الملف يتحفظ. */
+      if (mime.indexOf('webm') >= 0) {
+        var frb = new FileReader();
+        frb.onerror = function () { toast('ما قدرتش أقرا الملف اللي اتسجل'); };
+        frb.onload = function () { try { fr.readAsDataURL(new Blob([v17ebmlDur(frb.result, tot)], { type: 'video/webm' })); } catch (e) { fr.readAsDataURL(blob); } };
+        frb.readAsArrayBuffer(blob);
+      } else fr.readAsDataURL(blob);
     };
     document.addEventListener('visibilitychange', function () {
       if (VP_REC.on && document.hidden) fail('التسجيل وقف لأن التطبيق خرج من الشاشة. سيب التطبيق مفتوح وجرّب تاني.');
@@ -11683,6 +11690,7 @@ var VPR = {
   /* v20.8: one tap tells us what this phone's WebView can encode. Never throws, and says
      so when it cannot tell. */
   window.App = window.App || {};
+  window.__vpOpen = vpOpen;   /* للفحص الآلي: بيفتح شاشة التصدير ببيانات جاهزة */
   App.vpProbe = function () {
     var out = document.getElementById('vpProbeOut');
     function L(t) { return '<bdi data-lat dir="ltr">' + esc(t) + '</bdi>'; }
