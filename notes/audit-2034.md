@@ -107,3 +107,21 @@ Deferred with the owner's agreement pending the native work: save to device. `sa
 - When the downloader reports no percentage for the file, the line shows the part name with no number rather than a made-up one. The watcher stops itself when the state leaves `downloading`, and `mwbFail` stops it too.
 - Harness: sampled the card every 350 ms during a stubbed download that reports 15% steps. The bar percent and the megabyte count moved inside each part (for example ٦٪ ٢.٦ ميجا -> ٧٪ ٣.١ -> ٨٪ ٣.٤ across part 1), and the part line read `باب ١ من ٣٠ · ٧٥٪` then `باب ٢ من ٣٠` before the downloader had a percentage, then `باب ٢ من ٣٠ · ٣٠٪`. No invented numbers.
 - Regression, 30 chapters, harness stubbed: clean run 31 starts / 31 done / 0 errors (one part was re-kicked by the 5 s retry), stale-files run 30 starts / 30 done / 60 deletes / 0 errors. Both reached the ready state.
+
+## Full-read findings, video export path (20.39 working tree)
+
+Read: vpShareTap 10747-10779, vpCap 10701-10731, vpGate 10732-10746, vpExportClip 10781-11151 (audio half 10826-10880), diagSave 2927-2987.
+
+**F6 (high) - the recitation audio can fail and the export still ships a silent video.** Three separate places turn an audio failure into silence with nobody told:
+- `v17raw(pp.seg.audio).catch(function () { return null; })` at 10834 and `v17pcm(...).catch(function () { return null; })` at 10835: a segment whose audio fails to fetch or decode becomes null.
+- After that, `if (!packets.length) return null;` at 10858 and `.then(function (ab1) { return (ab1 && ab1.packets) ? ab1 : (ab1 ? v17encAudio(ab1, AOPT) : null); })` at 10876 hand a null audio track onward.
+- The whole audio chain ends in `.catch(function () { return vpSilence(durMs); })` at 10872, which substitutes a silent track of the full duration for any failure.
+Downstream `mp4Audio` is simply false (10880), so the file is produced as webm with no sound. The user gets a finished video with the right ayahs and no recitation, and nothing on screen says the sound failed. This is the class the user will not accept: the output changed and the app kept quiet about it.
+Fix direction: count failed segments, and if any segment failed, stop before encoding and say which part failed, or at minimum name the silence in the result before the file is handed over. The `vpSilence` substitution should be reserved for a reciter who genuinely has no audio, which is already a known state, not for a failed download.
+
+**F7 (to verify next) - font failure may silently change the rendered script.** `v17loadFont()` (8383-8394, four empty catches) is awaited at 10879 before encoding, but nothing in the chain reacts to a font that did not load. If it resolves regardless, the export renders ayahs in a fallback font, which is the same silent-output-change class as F6.
+
+### Cleared, not defects (read, not assumed)
+- `vpShareTap` line 10750 `vpCap().then(...)` has no `.catch`, but `vpCap` cannot reject: both codec probes carry `.catch(function () { return false; })` and feed a `Promise.all` of non-rejecting promises. If the callback itself throws, the 45 s watchdog was already armed at 10764, so a named toast still reaches the user. Latent, not live.
+- `diagSave` line 2930 chain: ends in `.catch` at 2985 that writes `save ERR` to the diagnostics card and toasts. Fine.
+- `vpExportClip`'s other flagged `.then(` sites all sit inside the chain that ends at 11017 with `.catch(function (e) {...})`. The scan's heuristic flagged them because it stops at the first `;`.
