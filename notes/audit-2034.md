@@ -50,3 +50,11 @@ Read from the published APK's `Bridge.smali`:
 ## Harness resume (added after the 20.34 measurement)
 
 A full 30-chapter run needs about five minutes of harness time (10 s per chapter in headless Chrome; 9 of 30 completed in 95 s, monotonic, zero errors). One call is capped at 120 s, so the run is now resumable: pass `PROFILE=/tmp/cdp/ud-mw-main` and the browser profile (and its IndexedDB) survives between calls, so each call skips the chapters already stored and continues. Three or four calls finish the set, and the counts land in `/tmp/h34.progress`.
+
+## Harness results on 20.34 (measured)
+
+- Clean path: 30/30 chapters, `done=true`, start=30 del=30 done=30 err=0, 26.7 s.
+- Stale files on device (the 20.33 failure state): 30/30, start=30 del=60 done=30 err=0, ~20 s. Each bad file is detected, deleted, re-downloaded, validated, stored, and the transport file removed after the store.
+- Same test on the 20.33 assets: start=0 del=0, nothing downloaded and nothing cleaned. That is the wedge he saw.
+- Harness hygiene: kill leftover Chrome between runs. 125 zombie browsers took the load average to 18 and made a 30-chapter run look like 1 chapter per call.
+- Still owed: the video measurement path (3 s 1080p60: frames pushed, whether flush resolved, elapsed).
