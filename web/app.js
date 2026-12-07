@@ -10224,16 +10224,17 @@ var VPR = {
     if (VP.busy) return;
     if (!vpGate()) return;
     vpCap().then(function (c) {
+      /* v20.28: مفيش رجوع للمسار القديم. المسار القديم بيرسم صورة ساكنة + صوت، وده
+         معناه إن التخصص والخط والمقاس اللي اختارهم ما بيتنفذوش، والفيديو يطلع واحد
+         كل مرة. لو الصفحة مش قادرة، بنقول الحقيقة بدل ما نطلّع فيديو غلط. */
       if (!c.mp4) {
-        toast('هذا الجهاز لا يدعم تجهيز الفيديو داخل التطبيق، جارٍ تجهيزه بالطريقة القديمة…');
-        v19Export();
+        toast('تجهيز الفيديو جوه التطبيق مش متاح على الجهاز ده دلوقتي. اللي اخترته محفوظ، ومش هطلع فيديو مش هو اللي شوفته.');
         return;
       }
       vpExportClip(false, true).then(function (r) {
         if (r && r.ok) return;
-        /* the in-page path could not finish on this phone: the native encoder still can */
-        if (r && r.err) v19Export();
-      }).catch(function () { v19Export(); });
+        toast('التصدير وقف قبل الآخر. مفيش ملف اتبعت.');
+      }).catch(function () { toast('التصدير وقف قبل الآخر. مفيش ملف اتبعت.'); });
     });
   }
 
