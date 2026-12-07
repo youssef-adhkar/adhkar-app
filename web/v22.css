@@ -601,3 +601,19 @@ html[data-theme="night"]:not([data-skin="ramadan"]) .nav button.on{ box-shadow:i
    pointercancel after the first move, and the page never followed the finger.
    pan-y keeps vertical scrolling and leaves horizontal to the drag handler. */
 #vBody .mpage{touch-action:pan-y}
+
+/* ============================================================
+   20.51 — صفحة المصحف بسطور ثابتة (١٥ سطر، تقسيم مصحف المدينة)
+   ============================================================ */
+#viewer .mtext.mlines{ padding:0 3px; }
+#viewer .mtext.mlines .mpbody{ display:flex !important; flex-direction:column !important; height:100%; }
+#viewer .mtext.mlines .mline{ flex:1 1 0; min-height:0; white-space:nowrap; overflow:visible;
+  text-align:justify; text-align-last:justify; -webkit-text-align-last:justify; }
+#viewer .mtext.mlines .mline.mlend{ text-align:center; text-align-last:center; }
+#viewer .mtext.mlines .mline.mbanner,#viewer .mtext.mlines .mline.mbsm{
+  text-align:center; text-align-last:center; display:flex; align-items:center; justify-content:center; }
+#viewer .mtext.mlines .mline.mbanner .sbanner,#viewer .mtext.mlines .mline.mbsm .bsm{ width:100%; }
+#viewer .mtext.mlines .mline .tail{ display:inline; }
+#viewer .mtext.mlines .mline .w{ padding:0 1px; }
+#viewer .mtext.mlines .mpbody{ overflow:hidden !important; }
+#viewer .mtext.mlines .mline .an,#viewer .mtext.mlines .mline .sjd{ line-height:1 !important; }

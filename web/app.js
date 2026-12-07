@@ -38,6 +38,7 @@
   }
   setTimeout(had2Load, 2200);
   function QUR() { return lzGet('QURAN', {}); }
+  function QLIN() { return lzGet('QLINES', {}); }
   function SUN() { return lzGet('SUNAN', []); }
   function RIY() { return lzGet('RIYAD', { books: [], h: [] }); }
   function lzIdle(fn) { var go = function () { if (document.querySelector('.lock-screen')) return setTimeout(go, 700); try { fn(); } catch (e) {} }; setTimeout(go, 900); }
@@ -4423,6 +4424,86 @@
     }
     return { names: '', range: parts.join(' · ') };
   }
+  /* v20.51: صفحة المصحف بسطور ثابتة.
+     التقسيم هو تقسيم مصحف المدينة (٦٠٤ صفحة، ١٥ سطر في الصفحة)، وأرقام أسطر كل
+     كلمة جاية من بيانات المصحف نفسه (data/qlines.json). قبل كده كان النص بيتصب
+     كلام متصل والمتصفح بيكسره على عرض الشاشة، فالصفحة اللي كلامها أقل كانت بتطلع
+     أقصر وسطرها أخير ناقص. دلوقتي كل صفحة ١٥ سطر بالظبط زي المطبوع: مقاس خط واحد
+     لكل الصفحات، وكل سطر مليان بعرض الصفحة. لو بيانات السطور مش موجودة، الصفحة
+     بترجع للعرض القديم بدل ما تبان فاضية. */
+  var ML_MARKS = /[\u064B-\u0652\u0653-\u0656\u0670\u06D6-\u06ED\u0640\u0610-\u061A]/g;
+  function mlIsMark(t) { return !!t && !/[\u0621-\u064A]/.test(String(t).replace(ML_MARKS, '')); }
+  function mlHas(p) { var l = QLIN()[String(p)]; return !!(l && l.length); }
+  function mlWorst() { return [570, 1]; }   /* أطول سطر في المصحف بالحروف */
+  function mlLineHTML(p, st, c, toks) {
+    var bms = ayBms(), hl = ayHl(), h = '', cur = null, k, t, ay, ai, nw, wtxt, wcls, wspan;
+    for (k = st; k < st + c; k++) {
+      t = toks[k]; ay = t[0]; ai = t[1]; nw = t[3];
+      if (cur !== ay) {
+        if (cur) h += '</span>';
+        var kk = ayKey(p, ay[1]);
+        var cls = 'ay' + (bms.indexOf(kk) >= 0 ? ' bm' : '') + (hl[kk] ? ' hl' + hl[kk] : '') +
+          (S.sel && S.sel.p === p && S.sel.a === ay[1] ? ' sel' : '') +
+          (AUD.cur && AUD.cur.p === p && AUD.cur.a === ay[1] ? ' playing' : '');
+        h += '<span class="' + cls + '"' + (k === st ? ' id="ay-' + ay[1] + '"' : '') + ' data-a="' + ay[1] + '">';
+        cur = ay;
+      }
+      wcls = 'w' + (S.sel && S.sel.p === p && S.sel.a === ay[1] && S.sel.i === ai ? ' wsel' : '') +
+        (t[2].indexOf('\u06E9') >= 0 ? ' saj' : '');
+      wtxt = esc(t[2]);
+      if (wtxt.indexOf('\u06E9') >= 0) wtxt = wtxt.replace('\u06E9', '').replace(/\s+$/, '') + '<span class="sjd" aria-label="سجدة">۩ سجدة</span>';
+      wspan = '<span class="' + wcls + '" data-a="' + ay[1] + '" data-i="' + ai + '">' + wtxt + '</span>';
+      if (ai === nw - 1) h += '<span class="tail">' + wspan + '<span class="an" data-a="' + ay[1] + '" data-i="-1">' + ar(ay[1]) + '</span></span>';
+      else h += wspan;
+      /* v20.51: علامات الوقف بتلزق في الكلمة اللي قبلها بدل ما تعد كلمة لوحدها
+         وتتباعد في سطر مضبوط — في المطبوع هي ملزوقة بالكلمة */
+      var nm = (k + 1 < st + c) ? toks[k + 1][2] : '';
+      if (!nm || mlIsMark(nm)) h += '';
+      else h += ' ';
+    }
+    if (cur) h += '</span>';
+    return h;
+  }
+  function linePageHTML(p) {
+    if (window.__mlOff) return '';        /* مفتاح الرجوع: العرض القديم بكلمة واحدة */
+    var lm = QLIN()[String(p)];
+    if (!lm || !lm.length || !pageAyahs(p).length) return '';
+    var pm = pageMeta(p), toks = mlToks(p), h = '';
+    var hd = '<div class="mtext mlines" data-p="' + p + '">' +
+      '<div class="mframe" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' +
+      '<div class="mph"><b>' + esc(pm.names) + '</b><span>' + pm.range + '</span></div>' +
+      '<div class="mpbody">';
+    var banner = 0;
+    for (var L = 0; L < lm.length; L++) {
+      var st = lm[L][0], c = lm[L][1];
+      if (!c) {
+        var nx = toks[st];
+        var starts = nx && nx[1] === 0;
+        if (starts && !banner) { h += '<div class="mline mbanner"><div class="sbanner"><span>' + esc(sName(nx[0][0])) + '</span></div></div>'; banner = 1; }
+        else if (starts) { h += '<div class="mline mbsm"><div class="bsm">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div></div>'; banner = 0; }
+        else h += '<div class="mline mblank"></div>';
+        continue;
+      }
+      var last = toks[st + c - 1];
+      var surahEnd = last && last[1] === last[3] - 1 && isSurahEnd(p, last[0]);
+      h += '<div class="mline' + (surahEnd ? ' mlend' : '') + '">' + mlLineHTML(p, st, c, toks) + '</div>';
+      banner = 0;
+    }
+    return hd + h + '</div></div>';
+  }
+  function mlToks(p) {
+    var arr = pageAyahs(p), out = [], i, j;
+    for (i = 0; i < arr.length; i++) {
+      var o = ayWords(arr[i]), nw = o.ws.length;
+      for (j = 0; j < nw; j++) out.push([arr[i], j, o.ws[j], nw]);
+    }
+    return out;
+  }
+  function isSurahEnd(p, ay) {
+    var arr = pageAyahs(p);
+    for (var i = 0; i < arr.length; i++) if (arr[i][1] === ay) return i === arr.length - 1 || arr[i + 1][0] !== arr[i][0];
+    return false;
+  }
   function textPageHTML(p) {
     var arr = pageAyahs(p), pm = pageMeta(p), bms = ayBms(), hl = ayHl();
     var h = '<div class="mtext" data-p="' + p + '">' +
@@ -5928,6 +6009,7 @@
     if (!m || !b) return true;
     var box = b.clientHeight;
     if (box < 120) return true;
+    if (m.classList && m.classList.contains('mlines')) return !_mlfit[mlKey(box, b)];
     return !_mfx[mfxKey(m, box)];
   }
   function mfxUsed(body) {
@@ -5970,6 +6052,7 @@
     if (!m || !b) return;
     var box = b.clientHeight;
     if (box < 120) return;
+    if (m.classList && m.classList.contains('mlines')) return;   /* سطور ثابتة: مفيش تأمين محتاج */
     var k = mfxKey(m, box), f = _mfx[k];
     if (!f) { fitMushaf(); return; }        /* أول مرة: المقاس الموحّد من أكثف صفحة */
     if (mfxUsed(b) <= box - 1) return;
@@ -5980,6 +6063,53 @@
       S.vfit = only;
     }
   }
+  /* v20.51: مقاس سطور المصحف. السطور ثابتة (١٥ في الصفحة) فالمقاس بيتحسب مرة
+     واحدة من أطول سطر في المصحف (صفحة ٥٧٠ سطر ١) ومن ارتفاع السطر، وكل الصفحات
+     بتاخده: خط واحد، صفحة مليانة، ومن غير أي بحث في كل قلب صفحة. */
+  var _mlfit = {};
+  function mlKey(box, body) {
+    return 'ml|' + (Math.round(box / 10) * 10) + '|' + (body.clientWidth || 0) + '|' +
+      (document.documentElement.getAttribute('data-theme') || '') + '|' +
+      (document.documentElement.getAttribute('data-paper') || '');
+  }
+  function mlProbe(body) {
+    var host = document.getElementById('__mlp');
+    if (!host) {
+      host = document.createElement('div'); host.id = '__mlp';
+      host.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;pointer-events:none;';
+      document.body.appendChild(host);
+    }
+    var wp = mlWorst(), lm = QLIN()[String(wp[0])];
+    if (!lm || !lm[wp[1] - 1]) return null;
+    var st = lm[wp[1] - 1][0], c = lm[wp[1] - 1][1];
+    host.style.width = (body.clientWidth || 320) + 'px';
+    host.innerHTML = '<div class="mpage txt"><div class="mtext mlines"><div class="mpbody">' +
+      '<div class="mline">' + mlLineHTML(wp[0], st, c, mlToks(wp[0])) + '</div></div></div></div>';
+    var mt = host.querySelector('.mtext'), ln = host.querySelector('.mline');
+    mt.style.setProperty('font-size', '20px', 'important');
+    mt.style.setProperty('line-height', '1', 'important');
+    ln.style.whiteSpace = 'nowrap';
+    return { w: ln.scrollWidth || 0, h: ln.scrollHeight || 20 };
+  }
+  function fitLines(m, body, box) {
+    var k = mlKey(box, body), f = _mlfit[k];
+    if (!f) {
+      var pr = mlProbe(body);
+      if (!pr || !pr.w) return;
+      var avail = (body.clientWidth || 320) - 2;
+      var byW = 20 * avail / pr.w;
+      var byH = (box / 15) / (pr.h / 20);
+      f = Math.max(7, Math.min(40, Math.floor(Math.min(byW, byH) * 100) / 100));
+      var ready = true;
+      try { ready = !document.fonts || document.fonts.status === 'loaded'; } catch (e) {}
+      if (ready) _mlfit[k] = f;
+    }
+    m.style.setProperty('font-size', f + 'px', 'important');
+    /* 0.94: علامات الآيات والسجدة بتزوّد صندوق السطر شوية فوق الـ line-height،
+       فالارتفاع بيتحسب أقل من ارتفاع الصف عشان الصفحة ما تتعدّاش الصندوق */
+    m.style.setProperty('line-height', (box / 15 * 0.94).toFixed(2) + 'px', 'important');
+    S.vfit = f / 16;
+  }
   function fitMushaf() {
     var m = document.querySelector('#viewer .mtext');
     if (!m) return;
@@ -5988,6 +6118,7 @@
     var box = body.clientHeight;
     if (box < 120) return;
     if (document.querySelector('.mp-dragging')) { _fitPend = 1; return; }
+    if (m.classList && m.classList.contains('mlines')) { fitLines(m, body, box); return; }
     var lh = parseFloat(load('mlh', '2.02')) || 2.02;
     lh = Math.max(1.75, Math.min(2.30, lh));
     m.style.setProperty('line-height', lh.toFixed(2), 'important');
@@ -6085,7 +6216,7 @@
     var still = S.vkeep ? ' still' : '';
     var cls = 'mpage' + (S.vtext ? ' txt' : '') + still + (dir > 0 ? ' turnR' : dir < 0 ? ' turnL' : '');
     var inner = S.vtext
-      ? '<div class="' + cls + '">' + textPageHTML(p) + '<div class="pnum">' + ar(p) + '</div>' + pageFootHTML(p, mode) + '</div>'
+      ? '<div class="' + cls + '">' + (linePageHTML(p) || textPageHTML(p)) + '<div class="pnum">' + ar(p) + '</div>' + pageFootHTML(p, mode) + '</div>'
       : '<div class="' + cls + ' imode"><div class="pwrap"><img src="' + imgPath(p) + '" alt="صفحة ' + p + '" class="pld" data-pg="1" decoding="async" fetchpriority="high" onerror="App.imgFail(' + p + ')"></div><div class="pnum">' + ar(p) + '</div>' + pageFootHTML(p, mode) + '</div>';
     vb.innerHTML = inner;
     pagePrefetch(p + 1);
