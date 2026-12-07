@@ -9115,7 +9115,7 @@
     backupCopy: backupCopy, backupShare: backupShare, backupPaste: backupPaste, backupRestoreText: backupRestoreText, setMuezzin: setMuezzin, setWirdHour: setWirdHour, setHourFrom: setHourFrom, setHourTo: setHourTo, setPreMin: setPreMin, closeDua: closeDua, askDua: askDua, pickWord: pickWord, copyWord: copyWord, copyAyah: copyAyah, toggleBig: toggleBig,
     adhanStop: adhanStop, adhanPost: adhanPost, lockTap: lockTap, lockDel: lockDel, setLockPin: setLockPin, askSetPin: askSetPin, rawatib: rawatib, setRotaEvery: setRotaEvery, setQuiet: setQuiet, setQuietHour: setQuietHour, quietFrom: function (h) { setQuietHour('from', parseInt(h, 10)); }, quietTo: function (h) { setQuietHour('to', parseInt(h, 10)); }, autoBackupNow: autoBackupNow, tbpGo: tbpGo, tbpClose: tbpClose, calMove: calMove, calDay: calDay, toggleFastRem: toggleFastRem, khStart: khStart, khCustom: khCustom, khLog: khLog, khReset: khReset, coachOpen: coachOpen, coachLvl: coachLvl, coachReveal: coachReveal, coachRevealAll: coachRevealAll, coachAdd: coachAdd, coachRate: coachRate, coachClose: coachClose, recToggle: recToggle, recPlay: recPlay, prOpen: prOpen, shareHadith: shareHadith, shareDua: shareDua, setSecOpt: setSecOpt, clearSec: clearSec, toggleFocus: toggleFocus, setFocusMin: setFocusMin, askFocusAccess: askFocusAccess, setNumerals: setNumerals, toggleAdapt: function () { store('adapt', load('adapt', '1') === '1' ? '0' : '1'); renderSettings(); }, testAdhan: testAdhan, askPerm: askPerm, finishSetup: finishSetup, openSetup: openSetup,
     openHadith: openHadith, browseHadith: browseHadith, jumpHadith: jumpHadith, copyHadith: copyHadith, shareHadith: shareHadith, celebrate: celebrate,
-    qSearchOpen: qSearchOpen, vBookmark: vBookmark, vdone: vDone, shClose: shClose, shPane: shPane, shCopyWord: shCopyWord, shCopyAyah: shCopyAyah,
+    qSearchOpen: qSearchOpen, vBookmark: vBookmark, vdone: vDone, vpErrClose: vpErrClose, shClose: shClose, shPane: shPane, shCopyWord: shCopyWord, shCopyAyah: shCopyAyah,
     shShareText: shShareText, shShareImg: shShareImg, shDict: shDict, shWbw: shWbw, shBm: shBm, shHl: shHl, shNoteSave: shNoteSave, shPlay: shPlay,
     pgCopy: pgCopy, pgShare: pgShare, pgTafsir: pgTafsir, pgPlay: pgPlay, audPrev: audPrev, audNext: audNext, audToggle: audToggle, audStop: audStop,
     setReciter: setReciter, audSurah: audPlaySurah, ryBook: function (b) { RY.b = b; RY.lim = 25; renderRiyad(); }, ryQuery: function (q) { RY.q = q; RY.lim = 25; ryPaint(); },
@@ -11139,14 +11139,25 @@ var VPR = {
      الملف والخطوة اللي وقفت — بدل ما نسأله يفتح تشخيص. */
   function vpFailReport(what) {
     var r = vsRec(), el = document.getElementById('vpErr'), nt = document.getElementById('vpNote');
-    var txt = (what || 'التصدير وقف') + ' · القارئ: ' + ((r && r.n) || 'غير معروف') +
-      ' · الملف: ' + (VP_REC.mime ? vpMimeTag() : 'لسه ما اتحددش') +
-      ' · الخطوة: ' + vpStageName();
-    window.__vpLastFail = txt;
-    if (el) { el.textContent = txt; el.style.display = 'block'; el.style.opacity = '1'; el.style.zIndex = '12'; }
-    if (nt) nt.textContent = txt;
-    return txt;
+    var plain = what || 'التصدير وقف';
+    var tech = ['القارئ: ' + ((r && r.n) || 'غير معروف'),
+      'الملف: ' + (VP_REC.mime ? vpMimeTag() : 'لسه ما اتحددش'),
+      'الخطوة: ' + vpStageName()];
+    window.__vpLastFail = plain + ' · ' + tech.join(' · ');
+    /* v20.54: اللي قدامه سطر واحد مفهوم. التفاصيل التقنية تحتيه بخط أصغر،
+       والكارت اللي كان متصمم للغرض ده هو اللي بيظهر — قبل كده كان النص الطويل
+       بيتكتب مرتين، مرة على الشاشة كلها مقصوص من فوق ومرة فوق الكارت. */
+    if (nt) nt.textContent = el ? '' : plain;
+    if (el) {
+      el.innerHTML = '<div class="vp-err-in"><b>التصدير وقف</b>' +
+        '<span class="vp-hint">' + esc(plain) + '</span>' +
+        '<span class="vp-hint vp-tech">' + tech.map(function (l) { return esc(l); }).join('<br>') + '</span>' +
+        '<div class="vp-err-b"><button class="btn btn-primary" onclick="App.vpErrClose()">حسنًا</button></div></div>';
+      el.classList.add('on');
+    }
+    return window.__vpLastFail;
   }
+  function vpErrClose() { var e = document.getElementById('vpErr'); if (e) e.classList.remove('on'); }
   /* v20.34: اسم آخر خطوة وصلها التصدير، بالعربي، من غير كلام مطوّرين */
   function vpStageName() {
     var s = String(window.__vpStage || ''), n = window.__vpN, N = window.__vpFrames;
@@ -11245,7 +11256,7 @@ var VPR = {
     if (window.__vpCapped) { var nt0 = document.getElementById('vpNote'); if (nt0) nt0.textContent = 'الفيديو بياخد أول ' + ar(window.__vpCapped) + ' آيات. عشان تاخد الباقي، اعمله في مقطع تاني.'; }
     /* v20.43: لو التسجيل وقف بخطأ، ما ينفعش نحفظ النص اللي اتسجل ونقول له «اتحفظ».
        كنا بنعمل كده: الرسالة تقول وقف، وبعدها يظهر ملف ناقص. */
-    function fail(msg) { VP.busy = false; aborted = 1; vpFailReport(msg || 'التسجيل وقف'); vpRecStop(msg || 'التسجيل وقف. مفيش فيديو اتبعت.'); }
+    function fail(msg) { VP.busy = false; aborted = 1; vpFailReport(msg || 'التسجيل وقف'); vpRecStop(''); }
     function playSeg(i) {
       if (!VP_REC.on) return;
       if (i >= geoms.length) { finish(); return; }

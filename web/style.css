@@ -1731,13 +1731,15 @@ button,a{transition:transform .14s var(--ease)}
 
 /* v19.1: karaoke spacing + export error panel */
 .vpw{padding:0 1px}
-.vp-err{position:absolute;inset:0;z-index:7;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(6,20,16,.78)}
+.vp-err{position:absolute;inset:0;z-index:13;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(6,20,16,.78)}
 .vp-err.on{display:flex}
 .vp-err-in{max-width:340px;text-align:center;background:linear-gradient(170deg,#FFFDF7,#F7EFD9);border:1px solid rgba(176,138,46,.5);border-radius:24px;padding:22px 18px;box-shadow:0 24px 60px rgba(0,0,0,.5)}
 .vp-err-in b{display:block;font-size:1rem;color:#14231C;margin-bottom:8px}
 .vp-why{display:block;font-size:.78rem;color:#8A5A2B;background:#F6E7C8;border-radius:10px;padding:7px 10px;margin-bottom:8px;direction:ltr;text-align:center;font-family:ui-monospace,monospace}
 .vp-hint{display:block;font-size:.76rem;line-height:1.8;color:#4B5B52;margin-bottom:14px}
 .vp-err-b{display:flex;flex-direction:column;gap:8px}
+/* v20.54: تفاصيل التقنية تحت الكلام المفهوم، بخط أصغر */
+.vp-hint.vp-tech{font-size:.68rem;opacity:.72;margin-bottom:10px;color:#6B5A33}
 /* v19.1: reminder kinds */
 .rem-k.kA{background:linear-gradient(140deg,#0E5B45,#1E8A66);color:#FFF8E7}
 .rem-k.kH{background:linear-gradient(140deg,#8A6A1E,#C9A24A);color:#2A1F05}
