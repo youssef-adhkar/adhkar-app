@@ -8321,16 +8321,26 @@
               var blob = new Blob([out], { type: 'video/webm' });
               var fr = new FileReader();
               fr.onload = function () {
+                if (_fd) return;
+                _fd = 1; clearTimeout(_ft);
                 var b64 = String(fr.result || ''), nn = native();
                 if (nn && nn.shareFileBase64) {
                   try { nn.shareFileBase64('ayah-' + p + '-' + a + '.webm', b64, 'video/webm'); toast('الفيديو جاهز للمشاركة'); return; } catch (e) {}
                 }
                 toast('الفيديو اتعمل لكن المشاركة مش متاحة على النسخة دي');
               };
-              fr.onerror = function () {
+              var _fd = 0, _ft = setTimeout(function () {
+                if (_fd) return; _fd = 1;
+                toast('الفيديو: قراءة الملف ما خلصتش خلال ٣٠ ثانية');
+                v17nativeVideo(p, a, url);
+              }, 30000);
+              var _fBad = function () {
+                if (_fd) return; _fd = 1; clearTimeout(_ft);
                 toast('الفيديو: قراءة الملف فشلت (' + Math.round(blob.size / 1048576 * 10) / 10 + ' ميجا)');
                 v17nativeVideo(p, a, url);
               };
+              fr.onerror = _fBad;
+              fr.onabort = _fBad;
               fr.readAsDataURL(blob);
             });
           });
@@ -10661,14 +10671,24 @@ var VPR = {
           window.__vpWhy = { mp4: !!vc.mp4, desc: !!(vf.desc && vf.desc.length), audio: !!(au && au.packets && au.packets.length), aac: !!(AOPT && AOPT.kind === 'aac'), forced: window.__vpForceMp4 === true };
           var blob = new Blob([out], { type: mime });
           var fr = new FileReader();
-          return new Promise(function (res2) {
+          return new Promise(function (res2, rej2) {
             /* v20.33: مفيش onerror هنا كان معناه إن فشل قراءة الملف = صمت كامل:
-               الـPromise ما بتحلّش، ولا رسالة ولا مشاركة. */
-            fr.onerror = function () {
+               الـPromise ما بتحلّش، ولا رسالة ولا مشاركة. دلوقتي أي طريق مسدود
+               بيرجع برسالة، وفيه مؤقّت لو القارئ ما بعتش ولا حدث خالص. */
+            var _done = 0, _t = setTimeout(function () {
+              if (_done) return; _done = 1;
+              rej2(new Error('قراءة الملف ما خلصتش خلال ٣٠ ثانية'));
+            }, 30000);
+            function _bad(why) {
+              if (_done) return; _done = 1; clearTimeout(_t);
               toast('الفيديو: قراءة الملف فشلت (' + Math.round(blob.size / 1048576 * 10) / 10 + ' ميجا)');
-              res2({ ok: 0, why: 'read' });
-            };
+              rej2(new Error(why));
+            }
+            fr.onerror = function () { _bad('read'); };
+            fr.onabort = function () { _bad('abort'); };
             fr.onload = function () {
+              if (_done) return;
+              _done = 1; clearTimeout(_t);
               var b64 = String(fr.result || '');
               var lst = MS.list.slice().sort(function (x, y) { return x - y; });
               var nm = 'ayah-' + (MS.p || 0) + '-' + (lst[0] || 1) + (lst.length > 1 ? '-' + lst[lst.length - 1] : '') + '.' + ext;
