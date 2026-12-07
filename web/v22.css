@@ -617,3 +617,22 @@ html[data-theme="night"]:not([data-skin="ramadan"]) .nav button.on{ box-shadow:i
 #viewer .mtext.mlines .mline .w{ padding:0 1px; }
 #viewer .mtext.mlines .mpbody{ overflow:hidden !important; }
 #viewer .mtext.mlines .mline .an,#viewer .mtext.mlines .mline .sjd{ line-height:1 !important; }
+/* وضع p90: هوامش أضيق (مكسب عرض من غير أي تغيير بصري) */
+#viewer .mpage.txt.mlp90{ padding-left:9px !important; padding-right:9px !important; }
+#viewer .mtext.mlines.mlp90{ padding:0 1px; }
+#viewer .mtext.mlines .mline{ transform-origin:right center; }
+/* شريط اسم السورة وبسملة السورة داخل صفوف السطور: لازم يبانوا في الوضع الليلي */
+[data-theme="night"] #viewer .mtext.mlines .mline.mbanner .sbanner span,
+[data-theme="amoled"] #viewer .mtext.mlines .mline.mbanner .sbanner span{
+  color:#E3CB93 !important; border-color:rgba(201,162,74,.55) !important; background:rgba(216,182,99,.14) !important; }
+[data-theme="night"] #viewer .mtext.mlines .mline.mbanner .sbanner::before,
+[data-theme="night"] #viewer .mtext.mlines .mline.mbanner .sbanner::after,
+[data-theme="amoled"] #viewer .mtext.mlines .mline.mbanner .sbanner::before,
+[data-theme="amoled"] #viewer .mtext.mlines .mline.mbanner .sbanner::after{
+  background:linear-gradient(90deg,transparent,rgba(201,162,74,.55)) !important; }
+[data-theme="night"] #viewer .mtext.mlines .mline.mbsm .bsm,
+[data-theme="amoled"] #viewer .mtext.mlines .mline.mbsm .bsm{ color:#E3CB93 !important; }
+
+/* صفحة كلامها أقل من ١٥ سطر لأن المطبوع فيها إطار (صفحة ٢): كلامها في وسط الصفحة */
+#viewer .mpbody.mltail{ display:flex; flex-direction:column; justify-content:center; }
+#viewer .mpbody.mltail .mline{ flex:0 0 auto; }

@@ -4433,8 +4433,58 @@
      بترجع للعرض القديم بدل ما تبان فاضية. */
   var ML_MARKS = /[\u064B-\u0652\u0653-\u0656\u0670\u06D6-\u06ED\u0640\u0610-\u061A]/g;
   function mlIsMark(t) { return !!t && !/[\u0621-\u064A]/.test(String(t).replace(ML_MARKS, '')); }
-  function mlHas(p) { var l = QLIN()[String(p)]; return !!(l && l.length); }
+  function mlHas(p) { if (mlFlowPage(p)) { window.__mlWhy = p + ':frame'; return false; } var R = mlRows(p); if (!R) { window.__mlWhy = p + ':nodata'; return false; } if (!mlPageOK(p, R)) { window.__mlWhy = p + ':hole'; return false; } return true; }
   function mlWorst() { return [570, 1]; }   /* أطول سطر في المصحف بالحروف */
+
+  /* v20.52: رقم سطر كل كلمة جاي من بيانات المصحف مربوطة بسورة:آية وموقع الكلمة
+     جوّه الآية، مش بترقيم جاري. الترقيم الجاري كان بيتزح لو تقطيع الكلمات اختلف،
+     فكان السطر بيتقسم في نص آية وشريط السورة يطلع فاضي. */
+  function mlRows(p) {
+    var map = QLIN()[String(p)];
+    if (!map) return null;
+    var toks = mlToks(p), rows = [], used = {}, cur = 0, filled = 0, i, L;
+    for (L = 0; L < 15; L++) rows.push([]);
+    for (i = 0; i < toks.length; i++) {
+      var t = toks[i], key = t[0][0] + ':' + t[0][1], dg = map[key];
+      if (!dg) return null;
+      var ln = cur;
+      if (!mlIsMark(t[2])) {
+        var n = used[key] || 0;
+        ln = n < dg.length ? parseInt(dg.charAt(n), 16) : (cur || 1);
+        used[key] = n + 1;
+      } else if (!ln) {
+        var n2 = used[key] || 0;      /* علامة في أول الصفحة: تاخد سطر أول كلمة */
+        ln = n2 < dg.length ? parseInt(dg.charAt(n2), 16) : 1;
+      }
+      if (!ln || ln < 1 || ln > 15 || ln < cur) return null;
+      cur = ln;
+      rows[ln - 1].push(i);
+    }
+    for (L = 0; L < 15; L++) if (rows[L].length) filled++;
+    if (!filled) return null;
+    return { rows: rows, toks: toks, filled: filled };
+  }
+  /* سطر فاضي مسموح في تلات حالات بس: شريط سورة، بسملة الشريط اللي قبله، أو
+     آخر سطر في الصفحة وسورة جديدة بادئة في أول الصفحة اللي بعدها. غير كده
+     الصفحة دي بترجع للعرض القديم بدل ما تطلع فيها فجوة. */
+  /* سطور فاضية في آخر الصفحة مسموحة: المطبوع بيحط فيها إطار مزخرف (صفحة ٢
+     مثلًا فيها إطار البقرة، اتأكدنا منه من صورة الصفحة المطبوعة). الفاضي في
+     النص لازم يكون شريط سورة أو بسملة، وإلا الصفحة بترجع للعرض القديم. */
+  function mlBlankOk(p, R, L) {
+    var nxt = -1, i;
+    for (i = L + 1; i < 15; i++) if (R.rows[i].length) { nxt = i; break; }
+    if (nxt < 0) return 1;                       /* آخر الصفحة */
+    var f = R.toks[R.rows[nxt][0]];
+    return (f[0][1] === 1 && f[1] === 0) ? 1 : 0;   /* اللي بعد الفاضي بداية سورة */
+  }
+  /* الصفحة ١ بس هي اللي بتفضل بالعرض القديم: الفاتحة مطبوعة في إطار لوحدها */
+  function mlFlowPage(p) { return p === 1; }
+  function mlPageOK(p, R) {
+    for (var L = 0; L < 15; L++) if (!R.rows[L].length && !mlBlankOk(p, R, L)) return false;
+    return true;
+  }
+  function mlBannerHTML(s) { return '<div class="mline mbanner"><div class="sbanner"><span>' + esc(sName(s)) + '</span></div></div>'; }
+  function mlBsmHTML() { return '<div class="mline mbsm"><div class="bsm">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div></div>'; }
   function mlLineHTML(p, st, c, toks) {
     var bms = ayBms(), hl = ayHl(), h = '', cur = null, k, t, ay, ai, nw, wtxt, wcls, wspan;
     for (k = st; k < st + c; k++) {
@@ -4466,24 +4516,38 @@
   }
   function linePageHTML(p) {
     if (window.__mlOff) return '';        /* مفتاح الرجوع: العرض القديم بكلمة واحدة */
-    var lm = QLIN()[String(p)];
-    if (!lm || !lm.length || !pageAyahs(p).length) return '';
-    var pm = pageMeta(p), toks = mlToks(p), h = '';
+    if (mlFlowPage(p)) { window.__mlWhy = p + ':frame'; return ''; }
+    var R = mlRows(p);
+    if (!R || !mlPageOK(p, R)) { window.__mlWhy = p + (R ? ':hole' : ':nodata'); return ''; }
+    var pm = pageMeta(p), toks = R.toks, h = '';
+    /* صفحة آخرها سطور فاضية (زي صفحة ٢: المطبوع بيحط فيها إطار) بنوسّط
+       كلامها زي المطبوع بدل ما يبان فاضي من تحت */
+    var lastF = -1, L0;
+    for (L0 = 0; L0 < 15; L0++) if (R.rows[L0].length) lastF = L0;
+    var tail = lastF >= 0 && lastF < 14;
+    if (tail) { var nA = pageAyahs(p + 1); if (nA.length && nA[0][1] === 1) tail = false; }
     var hd = '<div class="mtext mlines" data-p="' + p + '">' +
       '<div class="mframe" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' +
       '<div class="mph"><b>' + esc(pm.names) + '</b><span>' + pm.range + '</span></div>' +
-      '<div class="mpbody">';
+      '<div class="mpbody' + (tail ? ' mltail' : '') + '">';
     var banner = 0;
-    for (var L = 0; L < lm.length; L++) {
-      var st = lm[L][0], c = lm[L][1];
-      if (!c) {
-        var nx = toks[st];
-        var starts = nx && nx[1] === 0;
-        if (starts && !banner) { h += '<div class="mline mbanner"><div class="sbanner"><span>' + esc(sName(nx[0][0])) + '</span></div></div>'; banner = 1; }
-        else if (starts) { h += '<div class="mline mbsm"><div class="bsm">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div></div>'; banner = 0; }
+    for (var L = 0; L < 15; L++) {
+      var row = R.rows[L];
+      if (!row.length) {
+        var nx = null;
+        for (var i2 = L + 1; i2 < 15; i2++) if (R.rows[i2].length) { nx = toks[R.rows[i2][0]]; break; }
+        if (!nx) {
+          var na = pageAyahs(p + 1);
+          if (na.length && na[0][1] === 1) { h += mlBannerHTML(na[0][0]); continue; }
+          h += '<div class="mline mblank"></div>'; continue;
+        }
+        var starts = nx[0][1] === 1 && nx[1] === 0;
+        if (starts && !banner) { h += mlBannerHTML(nx[0][0]); banner = 1; }
+        else if (starts) { h += mlBsmHTML(); banner = 0; }
         else h += '<div class="mline mblank"></div>';
         continue;
       }
+      var st = row[0], c = row.length;
       var last = toks[st + c - 1];
       var surahEnd = last && last[1] === last[3] - 1 && isSurahEnd(p, last[0]);
       h += '<div class="mline' + (surahEnd ? ' mlend' : '') + '">' + mlLineHTML(p, st, c, toks) + '</div>';
@@ -6067,8 +6131,17 @@
      واحدة من أطول سطر في المصحف (صفحة ٥٧٠ سطر ١) ومن ارتفاع السطر، وكل الصفحات
      بتاخده: خط واحد، صفحة مليانة، ومن غير أي بحث في كل قلب صفحة. */
   var _mlfit = {};
+  /* v20.51b: وضعان لمقاس السطور، بيتغيّروا من غير بناء:
+     max = المقاس اللي يخلّي أطول سطر في المصحف يدخل (الأمان التام)
+     p90 = المقاس على سطر المئين ٩٠، والسطور الطويلة القليلة بتتضغط أفقيًا.
+     نسبة 0.84 مقيسة على المصحف كله في تلات خطوط (أميري قرآن ٠.٨٤، نسخ ٠.٨٤،
+     عثماني حفص ٠.٨٦). */
+  function mlMode() { return (window.__mlSize === 'p90') ? 'p90' : 'max'; }
+  /* نسبة أطول سطر مقبول من عرض الصفحة؛ الباقي بيتضغط أفقيًا. قابلة للتجربة
+     من الكونسول (window.__mlP90) عشان نقدر نقيس أكتر من إعداد على المصحف كله. */
+  function mlP90K() { var k = parseFloat(window.__mlP90); return (k > 0.6 && k < 1) ? k : 0.88; }
   function mlKey(box, body) {
-    return 'ml|' + (Math.round(box / 10) * 10) + '|' + (body.clientWidth || 0) + '|' +
+    return 'ml|' + mlMode() + '|' + mlP90K() + '|' + (Math.round(box / 10) * 10) + '|' + (body.clientWidth || 0) + '|' +
       (document.documentElement.getAttribute('data-theme') || '') + '|' +
       (document.documentElement.getAttribute('data-paper') || '');
   }
@@ -6079,9 +6152,9 @@
       host.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;pointer-events:none;';
       document.body.appendChild(host);
     }
-    var wp = mlWorst(), lm = QLIN()[String(wp[0])];
-    if (!lm || !lm[wp[1] - 1]) return null;
-    var st = lm[wp[1] - 1][0], c = lm[wp[1] - 1][1];
+    var wp = mlWorst(), R = mlRows(wp[0]);
+    if (!R || !R.rows[wp[1] - 1].length) return null;
+    var st = R.rows[wp[1] - 1][0], c = R.rows[wp[1] - 1].length;
     host.style.width = (body.clientWidth || 320) + 'px';
     host.innerHTML = '<div class="mpage txt"><div class="mtext mlines"><div class="mpbody">' +
       '<div class="mline">' + mlLineHTML(wp[0], st, c, mlToks(wp[0])) + '</div></div></div></div>';
@@ -6099,6 +6172,7 @@
       var avail = (body.clientWidth || 320) - 2;
       var byW = 20 * avail / pr.w;
       var byH = (box / 15) / (pr.h / 20);
+      if (mlMode() === 'p90') byW = byW / mlP90K();
       f = Math.max(7, Math.min(40, Math.floor(Math.min(byW, byH) * 100) / 100));
       var ready = true;
       try { ready = !document.fonts || document.fonts.status === 'loaded'; } catch (e) {}
@@ -6109,6 +6183,26 @@
        فالارتفاع بيتحسب أقل من ارتفاع الصف عشان الصفحة ما تتعدّاش الصندوق */
     m.style.setProperty('line-height', (box / 15 * 0.94).toFixed(2) + 'px', 'important');
     S.vfit = f / 16;
+    if (mlMode() === 'p90') mlSqueeze(m);
+  }
+  /* السطور اللي أطول من العرض في وضع p90 بتتضغط أفقيًا بدل ما تتقص.
+     قياس واحد لكل سطر (scrollWidth) — ١٥ قياس في قلب الصفحة. */
+  function mlSqueeze(m) {
+    var ls = m.querySelectorAll('.mline'), n = 0, worst = 1;
+    for (var i = 0; i < ls.length; i++) {
+      var el = ls[i];
+      if (el.classList.contains('mbanner') || el.classList.contains('mbsm')) continue;
+      el.style.transform = ''; el.style.transformOrigin = '';
+      var cw = el.clientWidth, sw = el.scrollWidth;
+      if (cw > 0 && sw > cw + 1) {
+        var k = cw / sw;
+        if (k < worst) worst = k;
+        el.style.transformOrigin = 'right center';
+        el.style.transform = 'scaleX(' + k.toFixed(4) + ')';
+        n++;
+      }
+    }
+    window.__mlSq = { n: n, worst: Math.round(worst * 1000) / 1000 };
   }
   function fitMushaf() {
     var m = document.querySelector('#viewer .mtext');
@@ -6234,8 +6328,13 @@
        خالص. الضبط بيتعاد بس أول مرة أو لما الصندوق أو الخط أو الثيم يتغيّر —
        قبل كده كان بيتبعت ٦ مرات في كل قلب صفحة، وكل مرة بحث كامل بيقيس الصفحة
        كلها، وده اللي كان بيخلي التقليب يتلخبط ويتأخر. */
+    if (mlMode() === 'p90') {
+      var pgEl = vb.querySelector('.mpage'), mtEl = vb.querySelector('.mtext.mlines');
+      if (pgEl) pgEl.classList.add('mlp90');
+      if (mtEl) mtEl.classList.add('mlp90');
+    }
     mfxGuard();
-    if (mfxStale()) { requestAnimationFrame(fitPage); setTimeout(fitPage, 140); }
+    if (mfxStale() || mlMode() === 'p90') { requestAnimationFrame(fitPage); setTimeout(fitPage, 140); }
     try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (S.viewer) fitPage(); }); } catch (e) {}
   };
 
