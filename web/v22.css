@@ -539,3 +539,7 @@ html[data-paper="dark"] #viewer .mtext .an{ border-color:rgba(214,178,94,.45) !i
 .card.sea .acc-ch{display:none!important}
 .mchip-w{display:flex;justify-content:flex-start;margin:8px 2px 0}
 .mchip{font-size:.84rem}
+.ms-mrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid rgba(233,203,123,.16);cursor:pointer}
+.ms-mrow.off{opacity:.45;cursor:default}
+.ms-mname{font-size:.95rem}
+.ms-mcnt{font-size:.8rem;color:#E9CB7B}

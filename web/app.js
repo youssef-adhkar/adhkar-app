@@ -720,7 +720,6 @@
         '<span>الإمساك ' + fmtTime(t.imsak) + '</span><i>·</i><span>الثلث الأخير ' + fmtTime(t.lastThird) + '</span></div>' : '') +
       '</div>';
     h += seasonCard();
-    h += monthChip();
     h += '<div class="v20-quick">' +
       '<button class="v20-q" onclick="App.go(\'mushaf\')">' + icon('book', 22) + '<span>المصحف</span></button>' +
       '<button class="v20-q" onclick="App.go(\'tasbih\')">' + icon('beads', 22) + '<span>السبحة</span></button>' +
@@ -1607,6 +1606,7 @@
   function renderSunnah() {
     var tab = S.sunTab || 0;
     var h = sunTabsHTML(tab);
+    if (monthsWithItems()) h += '<div class="mchip-w"><button class="chip mchip" onclick="App.monthsList()">أذكار وأسنّة الشهور · ' + ar(monthsWithItems()) + ' شهر</button></div>';
 
     if (tab === 0) {
       var cats = sunCats(), chips = '';
@@ -2136,12 +2136,28 @@
     try { buzz(12); } catch (e) {}
     render();
   }
-  /* شريحة الشهر الهجري الحالي: بتظهر طول السنة، ولو الشهر مالوش بنود مش بتظهر */
-  function monthChip() {
-    var m = ''; try { m = hijriParts().month || ''; } catch (e) {}
-    var n = shownMonthCount(m);
-    if (!n || !m) return '';
-    return '<div class="mchip-w"><button class="chip on mchip" onclick="App.openMonth(\'' + esc(m) + '\')">أذكار وأسنّة ' + esc(m) + ' · ' + ar(n) + '</button></div>';
+  /* كل شهور السنة الهجرية بالترتيب، وكل واحد بعدد بنوده */
+  var MONTH_NAMES = ['محرم', 'صفر', 'ربيع الأول', 'ربيع الآخر', 'جمادى الأولى', 'جمادى الآخرة', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة'];
+  function monthsWithItems() {
+    var n = 0, i;
+    for (i = 0; i < MONTH_NAMES.length; i++) if (shownMonthCount(MONTH_NAMES[i])) n++;
+    return n;
+  }
+  function monthsList() {
+    var rows = '', i, m, n;
+    for (i = 0; i < MONTH_NAMES.length; i++) {
+      m = MONTH_NAMES[i]; n = shownMonthCount(m);
+      rows += '<div class="ms-mrow' + (n ? '' : ' off') + '"' + (n ? ' onclick="App.openMonth(\'' + esc(m) + '\')"' : '') + '>' +
+        '<span class="ms-mname">' + esc(m) + '</span>' +
+        '<span class="ms-mcnt">' + (n ? ar(n) + ' بند' : 'لا يوجد') + '</span></div>';
+    }
+    var el = document.getElementById('msheet');
+    if (!el) { el = document.createElement('div'); el.id = 'msheet'; document.body.appendChild(el); }
+    el.className = 'msheet on';
+    el.innerHTML = '<div class="ms-panel"><div class="ms-head"><h2>أذكار وأسنّة الشهور</h2>' +
+      '<button class="cbtn" onclick="App.closeMonth()">إغلاق</button></div>' +
+      '<div class="ms-body">' + rows + '</div>' +
+      '<div class="ms-foot">كل بند منقول من حديث جوه التطبيق، بدرجته ومصدره. اللي درجته ضعيف ما بيتعرضش.</div></div>';
   }
   function seasonCard() {
     var sk = seasonSkin();
@@ -8338,7 +8354,7 @@
     openSurah: openSurah, openPage: openPage, jumpPage: jumpPage, amin: amin,
     sunTab: setSunTab, sunCat: setSunCat, moreHadith: moreHadith, search: search,
     moreWird: moreWird, setWird: setWird, setMem: setMem, qsearch: qsearch, toggleTafsir: toggleTafsir,
-    setTheme: setTheme, seasonTog: seasonTog, openMonth: openMonth, closeMonth: closeMonth, msIsn: msIsn, themeNow: resolveTheme, openHadithFull: openHadithFull, closeHadithFull: closeHadithFull, testNotify: testNotify, openNotifySettings: openNotifySettings, openBattery: openBattery,
+    setTheme: setTheme, seasonTog: seasonTog, openMonth: openMonth, closeMonth: closeMonth, msIsn: msIsn, monthsList: monthsList, themeNow: resolveTheme, openHadithFull: openHadithFull, closeHadithFull: closeHadithFull, testNotify: testNotify, openNotifySettings: openNotifySettings, openBattery: openBattery,
     openLoc: openLoc, closeLoc: closeLoc, setCity: setCity, useDevice: useDevice, locFilter: locFilter,
     back: back, openAt: openAt, moreQ: moreQ, shareAyah: shareAyah, shareAyahImage: shareAyahImage, previewAyahImage: previewAyahImage, saveNote: saveNote,
     testMode: testMode, sahabi: sahabi, toggleHC: toggleHC, backupFile: backupFile, restoreFile: restoreFile, restoreFromText: restoreFromText,
