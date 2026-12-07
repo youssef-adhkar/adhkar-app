@@ -2799,6 +2799,8 @@
       '<div class="muted">يقيس النسخة، وتنزيل باب واحد من الموسوعة، وترميز مقطع ٣ ثواني على الجهاز ده.</div>' +
       '<div class="btn-row"><button class="btn" onclick="App.diagRun()">ابدأ القياس</button>' +
       '<button class="btn btn-ghost" onclick="App.diagCopy()">انسخ النتيجة</button></div>' +
+      '<div class="btn-row"><button class="btn btn-ghost" onclick="App.diagSave()">احفظ فيديو تجربة</button></div>' +
+      '<div id="diagSaved"></div>' +
       '<pre id="diagOut" class="muted" style="white-space:pre-wrap;direction:ltr;text-align:left;font-size:12px;margin-top:10px"></pre></div>';
 
     $('#main').innerHTML = '<div class="screen">' + updTopCard() + h + '</div>';
@@ -2917,11 +2919,70 @@
     var t = load('diagLast', '');
     try { native().copyText(t); toast('النتيجة اتنسخت'); } catch (e) { toast('النسخ مش متاح'); }
   }
+  /* v20.38: حفظ على الجهاز عبر MediaStore، على كارت القياس الأول لحد ما يتأكد */
+  function diagSave() {
+    var n = native();
+    if (!n || !n.saveVideo) { toast('الحفظ على الجهاز مش متاح في النسخة دي'); return; }
+    var W = 720, H = 1280, FPS = 30, N = 3 * FPS;
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var ctx = cv.getContext('2d', { alpha: false });
+    diagLine('save', 'building');
+    vpPickVideo(W, H, false).then(function (vc) {
+      if (!vc) throw new Error('no-codec');
+      return vpEncode(cv, ctx, N, FPS, function (i) {
+        ctx.fillStyle = (i % 2) ? '#0b2d22' : '#0e3a2c';
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#e8d9a8';
+        ctx.fillRect(60, 200 + (i % 30) * 24, W - 120, 80);
+      }, vc).then(function (frames) {
+        var blocks = [], k;
+        for (k = 0; k < frames.length; k++) blocks.push({ track: 1, ts: frames[k].ts, data: frames[k].data, key: frames[k].key });
+        var out = wmMux({
+          w: W, h: H, vcodec: vc.cid, frameDurNs: Math.round(1e9 / FPS),
+          durationMs: Math.round(N * 1000 / FPS), opusHead: v17opusHead(2, 0),
+          codecDelayNs: 0, blocks: blocks
+        });
+        var blob = new Blob([out], { type: 'video/webm' });
+        return new Promise(function (res, rej) {
+          var fr = new FileReader();
+          fr.onerror = function () { rej(new Error('read')); };
+          fr.onabort = function () { rej(new Error('abort')); };
+          fr.onload = function () { res(String(fr.result || '')); };
+          fr.readAsDataURL(blob);
+        }).then(function (b64) {
+          var name = 'sakinah-test-' + Date.now() + '.webm';
+          var r = '';
+          try { r = String(n.saveVideo(name, b64, 'video/webm') || ''); } catch (e) { r = 'ERR|call|' + e; }
+          diagLine('save', r);
+          var p = r.split('|'), box = document.getElementById('diagSaved');
+          if (p[0] === 'OK') {
+            toast('اتحفظ في Downloads/Sakinah');
+            if (box) box.innerHTML = '<div class="muted" style="direction:ltr;text-align:left;-webkit-user-select:text;user-select:text">' + esc(p[2]) + '</div>' +
+              '<button class="btn btn-ghost" onclick="App.diagOpen(\'' + esc(p[1]) + '\',\'video/webm\')">افتح الفيديو</button>';
+          } else {
+            toast('الحفظ فشل: ' + (p[2] || r));
+            if (box) box.innerHTML = '<div class="muted" style="direction:ltr;text-align:left">' + esc(r) + '</div>';
+          }
+        });
+      });
+    }).catch(function (e) {
+      diagLine('save ERR', String((e && e.message) || e));
+      toast('تعذّر تجهيز فيديو التجربة');
+    });
+  }
+  function diagOpen(uri, mime) {
+    var n = native(), r = '';
+    try { r = String(n.openVideo(uri, mime) || ''); } catch (e) { r = 'ERR|call|' + e; }
+    if (!r) return;
+    var p = r.split('|');
+    if (p[1] === 'no-player') toast('مفيش مشغّل فيديو على الجهاز');
+    else toast('مش قدرت أفتح الفيديو');
+  }
   function diagCopy() {
     try { native().copyText(DIAG.txt); toast('النتيجة اتنسخت'); } catch (e) { toast('النسخ مش متاح'); }
   }
   (function diagAttach(t) {
-    if (window.App) { window.App.diagRun = diagRun; window.App.diagCopy = diagCopy; window.App.diagCopyLast = diagCopyLast; return; }
+    if (window.App) { window.App.diagRun = diagRun; window.App.diagCopy = diagCopy; window.App.diagCopyLast = diagCopyLast; window.App.diagSave = diagSave; window.App.diagOpen = diagOpen; return; }
     if ((t || 0) < 200) setTimeout(function () { diagAttach((t || 0) + 1); }, 25);
   })(0);
 

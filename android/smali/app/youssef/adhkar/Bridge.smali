@@ -5916,7 +5916,7 @@
 
     move-result-wide v2
 
-    const-wide/32 v4, 0x186a0
+    const-wide/32 v4, 0x0
 
     cmp-long p1, v2, v4
 
@@ -6585,6 +6585,99 @@
 
     :catchall_0
     return-void
+.end method
+
+.method public mwRead(Ljava/lang/String;)Ljava/lang/String;
+    .locals 8
+    .annotation runtime Landroid/webkit/JavascriptInterface;
+    .end annotation
+
+    const-string v0, ""
+
+    if-eqz p1, :cond_1
+
+    const/16 v1, 0x2f
+
+    invoke-virtual {p1, v1}, Ljava/lang/String;->indexOf(I)I
+
+    move-result v1
+
+    if-ltz v1, :cond_1
+
+    const-string v1, ".."
+
+    invoke-virtual {p1, v1}, Ljava/lang/String;->indexOf(Ljava/lang/String;)I
+
+    move-result v1
+
+    if-ltz v1, :cond_1
+
+    :try_start_0
+    new-instance v2, Ljava/io/File;
+
+    invoke-direct {p0}, Lapp/youssef/adhkar/Bridge;->audioDir()Ljava/io/File;
+
+    move-result-object v3
+
+    invoke-direct {v2, v3, p1}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    invoke-virtual {v2}, Ljava/io/File;->exists()Z
+
+    move-result v3
+
+    if-eqz v3, :cond_1
+
+    new-instance v3, Ljava/io/FileInputStream;
+
+    invoke-direct {v3, v2}, Ljava/io/FileInputStream;-><init>(Ljava/io/File;)V
+
+    new-instance v4, Ljava/util/zip/GZIPInputStream;
+
+    invoke-direct {v4, v3}, Ljava/util/zip/GZIPInputStream;-><init>(Ljava/io/InputStream;)V
+
+    new-instance v5, Ljava/io/ByteArrayOutputStream;
+
+    invoke-direct {v5}, Ljava/io/ByteArrayOutputStream;-><init>()V
+
+    const/16 v6, 0x2000
+
+    new-array v6, v6, [B
+
+    :goto_0
+    invoke-virtual {v4, v6}, Ljava/util/zip/GZIPInputStream;->read([B)I
+
+    move-result v7
+
+    if-lez v7, :cond_0
+
+    const/4 v1, 0x0
+
+    invoke-virtual {v5, v6, v1, v7}, Ljava/io/ByteArrayOutputStream;->write([BII)V
+
+    goto :goto_0
+
+    :cond_0
+    invoke-virtual {v4}, Ljava/util/zip/GZIPInputStream;->close()V
+
+    invoke-virtual {v3}, Ljava/io/FileInputStream;->close()V
+
+    new-instance v1, Ljava/lang/String;
+
+    invoke-virtual {v5}, Ljava/io/ByteArrayOutputStream;->toByteArray()[B
+
+    move-result-object v2
+
+    sget-object v3, Ljava/nio/charset/StandardCharsets;->UTF_8:Ljava/nio/charset/Charset;
+
+    invoke-direct {v1, v2, v3}, Ljava/lang/String;-><init>([BLjava/nio/charset/Charset;)V
+
+    move-object v0, v1
+    :try_end_0
+    .catch Ljava/lang/Exception; {:try_start_0 .. :try_end_0} :catch_0
+
+    :catch_0
+    :cond_1
+    return-object v0
 .end method
 
 .method public nextPrayer()Ljava/lang/String;
@@ -9368,6 +9461,50 @@
     invoke-virtual {v0}, Lorg/json/JSONObject;->toString()Ljava/lang/String;
 
     move-result-object v0
+
+    return-object v0
+.end method
+
+.method public saveVideo(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    .locals 3
+    .annotation runtime Landroid/webkit/JavascriptInterface;
+    .end annotation
+
+    :try_start_9
+    iget-object v0, p0, Lapp/youssef/adhkar/Bridge;->act:Landroid/app/Activity;
+
+    invoke-static {v0, p1, p2, p3}, Lapp/youssef/adhkar/Saver;->save(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v0
+    :try_end_9
+    .catch Ljava/lang/Throwable; {:try_start_9 .. :try_end_9} :catch_9
+
+    return-object v0
+
+    :catch_9
+    const-string v0, "ERR|bridge|exception"
+
+    return-object v0
+.end method
+
+.method public openVideo(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    .locals 3
+    .annotation runtime Landroid/webkit/JavascriptInterface;
+    .end annotation
+
+    :try_start_9
+    iget-object v0, p0, Lapp/youssef/adhkar/Bridge;->act:Landroid/app/Activity;
+
+    invoke-static {v0, p1, p2}, Lapp/youssef/adhkar/Saver;->open(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v0
+    :try_end_9
+    .catch Ljava/lang/Throwable; {:try_start_9 .. :try_end_9} :catch_9
+
+    return-object v0
+
+    :catch_9
+    const-string v0, "ERR|bridge|exception"
 
     return-object v0
 .end method
