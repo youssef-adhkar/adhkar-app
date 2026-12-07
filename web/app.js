@@ -11028,8 +11028,17 @@ var VPR = {
             '<button class="btn btn-ghost" onclick="App.vpShareSaved(\'' + esc(nm) + '\')">شارك</button></div>';
           window.__vpLastB64 = b64;
         } else {
-          toast('الحفظ فشل: ' + (p[2] || r) + ' (' + vpMimeTag() + ')');
-          if (box) box.textContent = String(r).slice(0, 200);
+          /* v20.47: الكلام بالعربي في سطر شاشة التصدير، والنص التقني في التشخيص بس.
+             قبل كده كان ERR|... بينزل فوق أزرار المشغّل. */
+          window.__vpLastB64 = b64;
+          var apiOld = (p[1] === 'api');
+          var why = apiOld ? 'الحفظ في مجلد التنزيلات محتاج أندرويد ١٠ أو أحدث على الجهاز ده.'
+                           : 'تعذّر حفظ الفيديو في التنزيلات على الجهاز ده.';
+          toast(apiOld ? 'الحفظ في التنزيلات مش متاح على نسخة أندرويد دي' : 'تعذّر حفظ الفيديو (' + vpMimeTag() + ')');
+          var note = document.getElementById('vpNote');
+          if (note) note.textContent = why + ' تقدر تشارك الفيديو أو تحفظه من المشاركة.';
+          if (box) box.innerHTML = '<div class="btn-row" style="margin-top:8px">' +
+            '<button class="btn btn-primary" onclick="App.vpShareSaved(\'' + esc(nm) + '\')">شارك الفيديو</button></div>';
         }
       };
       fr.readAsDataURL(blob);

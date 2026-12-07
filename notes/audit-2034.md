@@ -226,3 +226,18 @@ Unproven on device: the StatFs call itself, which cannot run here; if it throws,
 اللي اتجرب: فتح المصحف صفحة ٢، ضغط كلمة في الآية، `window.MediaRecorder=undefined` عشان نرغم مسار الصورة، و`Android.makeAyahVideo` بيرمي.
 اللي حصل: النداء المباشر `App.syncShare()` بيرجّع «جهّز التلاوة الأول» (SY مش متظبّط)، والضغط على زر «مشاركة فيديو» في الشيت ما ناداش `shareImage` ولا طلّع رسالة في الوقت اللي الهارنس استناه.
 المطلوب للوصول: تشغيل «استمع للآية» الأول عشان `SY.from/to/url` يتظبّطوا، أو إعادة هيكلة الحفظ في دالة مستقلة قابلة للنداء. الهارنس: `/tmp/cdp/syfix50.js` (لسه مش موصّل).
+
+## F14 — «ERR|bridge|exception» عند حفظ الفيديو: سبب الجذر والإصلاح (v20.47)
+الرسالة اللي وصلت منه: `ERR|bridge|exception`. مصدرها الوحيد `Bridge.saveVideo` (`smali/.../Bridge.smali`) في catch الـThrowable حوالين نداء `Saver.save`.
+`Saver.save` نفسه بيلفّ جسمه كله في `try/catch Throwable` وبيرجّع `ERR|<step>|<throwable>`. يعني لو الاستثناء حصل جواه كانت الرسالة هتكون `ERR|insert|java.lang.IllegalArgumentException: …` مش الكلمة المجرّدة. الكلمة المجرّدة معناها إن الاستثناء اترمي **عند نداء الكلاس نفسه**: `Saver` بيستخدم `android.provider.MediaStore$Downloads` و`relative_path` و`is_pending`، ودي حاجات **API 29 (أندرويد ١٠)**. على أقدم من كده الكلاس مش موجود → `NoClassDefFoundError` عند حلّ النداء → ميتلقطش جوه `Saver` → `ERR|bridge|exception`. ونفس الكلمة في `openVideo`.
+الإصلاح:
+1. `Bridge.saveVideo`: فحص `Build.VERSION.SDK_INT` قبل نداء `Saver.save`؛ لو أقل من 29 بيرجّع `ERR|api|<n>` من غير ما يلمس الكلاس الغايب.
+2. `Bridge.saveVideo` و`Bridge.openVideo`: الـcatch بقى يرجّع `ERR|bridge|<Throwable.toString()>` (الكلاس والرسالة) بدل الكلمة المجرّدة.
+3. الواجهة: رسالة عربية في سطر شاشة التصدير (`#vpNote`)، والنص التقني في كارت التشخيص بس (`export save`)، وزرار «شارك الفيديو» في `#vpDone` بدل ما نص `ERR|…` ينزل فوق أزرار المشغّل.
+التسجيل نفسه سليم: الهارنس بيحفظ 758–830 كيلو بايت في كل تشغيل.
+هارنس (Chrome headless، `/tmp/cdp/rec50.js` و`rec51.js`، بستب بيرجّع النتيجة اللي عايزها):
+- `ERR|bridge|NoClassDefFoundError…` → تoust «تعذّر حفظ الفيديو (webm)»، السطر العربي في `#vpNote`، وزرار «شارك الفيديو» بس في `#vpDone`، والنص التقني محفوظ لسطر التشخيص. والزرار بيشارك فعلًا (758,904 حرف للجسر).
+- `ERR|api|28` → «الحفظ في مجلد التنزيلات محتاج أندرويد ١٠ أو أحدث على الجهاز ده…».
+- نتيجة `OK` → بيحفظ زي الأول (830,116 بايت).
+متحقق من الـAPK المبني (20.47): اسم الواجهة «Android» في `MainActivity`، و`saveVideo` عليه `@JavascriptInterface`، والفحص `SDK_INT`/`0x1d` موجود جوه `saveVideo`، وصفر نسخ من الكلمة المجرّدة.
+غير مُثبت: إن جهازه فعلًا أقل من أندرويد ١٠ — ده استنتاج من شكل الاستثناء، والرسالة الجديدة (`ERR|api|<n>` أو `ERR|bridge|<الكلاس>`) هتقوله على طول.
