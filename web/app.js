@@ -10044,7 +10044,18 @@ var VPR = {
       var traks = [trakV];
       if (as.length) {
         var entry;
-        if (o.aKind === 'aac') {
+        if (o.aKind === 'mp3') {
+          /* mp4a بصوت MP3: objectTypeIndication 0x6B، ومن غير decoder specific info */
+          var mes = vpDesc(0x03, vpCat([vpB2(0), vpB1(0),
+            vpDesc(0x04, vpCat([vpB1(0x6B), vpB1(0x15), vpB1(0), vpB1(0), vpB1(0), vpB4(0), vpB4(0)])),
+            vpDesc(0x06, vpB1(0x02))]));
+          entry = vpBox('mp4a', [
+            new Uint8Array(6), vpB2(1), vpB2(0), vpB2(0), vpB4(0),
+            vpB2(o.aChannels || 2), vpB2(16), vpB2(0), vpB2(0),
+            vpB4((o.aSampleRate || 44100) << 16),
+            vpFull('esds', 0, 0, [mes])
+          ]);
+        } else if (o.aKind === 'aac') {
           var dsi = vpDesc(0x05, o.aDesc || new Uint8Array([0x11, 0x90]));
           var dcd = vpDesc(0x04, vpCat([vpB1(0x40), vpB1(0x15), vpB1(0), vpB1(0), vpB1(0),
             vpB4(o.aBitrate || 96000), vpB4(o.aBitrate || 96000), dsi]));
@@ -10128,6 +10139,37 @@ var VPR = {
       .then(function (s) { return !!(s && s.supported); })
       .catch(function () { return false; });
   }
+  /* v20.28: صوت MP3 زي ما هو جوه mp4، من غير أي إعادة تشفير.
+     السبب: الصفحة مفيهاش مشفّر AAC، وmp4 بصوت Opus بيرفضه واتساب (131053). */
+  var VP_MP3_BR = { 1: [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320],
+                    2: [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160] };
+  var VP_MP3_SR = { 1: [44100, 48000, 32000], 2: [22050, 24000, 16000], 25: [11025, 12000, 8000] };
+  function vpMp3Parse(u) {
+    var i = 0, n = u.length, out = [], sr = 0, spf = 0;
+    while (i + 4 <= n) {
+      if (u[i] !== 0xFF || (u[i + 1] & 0xE0) !== 0xE0) { i++; continue; }
+      var b1 = u[i + 1], b2 = u[i + 2];
+      var vb = (b1 >> 3) & 3, lay = (b1 >> 1) & 3;
+      if (vb === 1 || lay !== 1) { i++; continue; }
+      var bri = (b2 >> 4) & 15, sri = (b2 >> 2) & 3, pad = (b2 >> 1) & 1;
+      if (bri === 0 || bri === 15 || sri === 3) { i++; continue; }
+      var tbl = (vb === 3) ? VP_MP3_BR[1] : VP_MP3_BR[2];
+      var srTab = VP_MP3_SR[vb === 3 ? 1 : (vb === 2 ? 2 : 25)];
+      var br = tbl[bri] * 1000, srate = srTab[sri];
+      var len = Math.floor((vb === 3 ? 144 : 72) * br / srate) + pad;
+      if (len < 24 || i + len > n) { i++; continue; }
+      if (!sr) { sr = srate; spf = (vb === 3) ? 1152 : 576; }
+      out.push(u.subarray(i, i + len));
+      i += len;
+    }
+    return out.length ? { sr: sr, spf: spf, frames: out } : null;
+  }
+  function v17raw(url) {
+    return fetch(url).then(function (r) {
+      if (!r.ok) throw new Error('audio ' + r.status);
+      return r.arrayBuffer();
+    }).then(function (b) { return new Uint8Array(b); });
+  }
   function vpPickAudio(forceOpus) {
     if (!window.AudioEncoder) return Promise.resolve(null);
     function opus() {
@@ -10139,7 +10181,11 @@ var VPR = {
     return AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 96000 })
       .then(function (s) { return (s && s.supported) ? { codec: 'mp4a.40.2', kind: 'aac', delta: 1024 } : null; })
       .catch(function () { return null; })
-      .then(function (r) { return r || opus(); });
+      .then(function (r) {
+        /* v20.28: مفيش AAC؟ نمرّر MP3 زي ما هو. مش بنستخدم Opus هنا لأن mp4 بصوت Opus
+           بيتشغّل بس مش بيتشحن في واتساب، والملف اللي مش بيتشحن مش تصدير نافع. */
+        return r || { codec: 'mp3', kind: 'mp3', delta: 1152, passthru: 1 };
+      });
   }
 
   /* Annex B (00 00 01 start codes) to length-prefixed samples, collecting SPS/PPS into an avcC */
@@ -10202,7 +10248,8 @@ var VPR = {
       }
     } catch (e) {}
     VPCAP = Promise.all([pv || Promise.resolve(false), pa || Promise.resolve(false)]).then(function (r) {
-      return { avc: !!r[0], aac: !!r[1], hand: hand, mp4: !!(r[0] && r[1] && hand) };
+      /* v20.28: الصوت بقى MP3 زي ما هو، فمش شرط وجود مشفّر AAC عشان نعمل mp4. */
+      return { avc: !!r[0], aac: !!r[1], hand: hand, mp4: !!(r[0] && hand) };
     });
     return VPCAP;
   }
@@ -10290,10 +10337,32 @@ var VPR = {
       AOPT = a;
       window.__vpAudio = a ? a.kind : 'none';
       var jobs = plan.map(function (pp) {
-        if (!pp.seg.est && pp.seg.audio) return v17pcm(pp.seg.audio, 0, pp.dur).catch(function () { return null; });
+        if (!pp.seg.est && pp.seg.audio) {
+          if (a && a.kind === 'mp3') return v17raw(pp.seg.audio).catch(function () { return null; });
+          return v17pcm(pp.seg.audio, 0, pp.dur).catch(function () { return null; });
+        }
         return vpSilBuf(pp.dur);
       });
       return Promise.all(jobs).then(function (bufs) {
+        /* v20.28: مسار MP3 مش بيفكّ ولا بيشفّر: بياخد إطارات الملف زي ما هي وبس
+           يحسب مكان كل آية على الخط الزمني. */
+        if (a && a.kind === 'mp3') {
+          var packets = [], mpsr = 0, mpspf = 1152, pk, fr;
+          for (pk = 0; pk < bufs.length; pk++) {
+            if (!bufs[pk]) continue;
+            var parsed = vpMp3Parse(bufs[pk]);
+            if (!parsed) continue;
+            mpsr = mpsr || parsed.sr;
+            mpspf = parsed.spf || mpspf;
+            var tAcc = 0;
+            for (fr = 0; fr < parsed.frames.length; fr++) {
+              packets.push({ data: parsed.frames[fr], ts: plan[pk].off + (tAcc * 1000 / parsed.sr) });
+              tAcc += parsed.spf;
+            }
+          }
+          if (!packets.length) return null;
+          return { kind: 'mp3', packets: packets, sr: mpsr || 44100, spf: mpspf, head: null };
+        }
         var SR1 = 48000, OAC1 = window.OfflineAudioContext || window.webkitOfflineAudioContext;
         if (!OAC1) return null;
         var oc1 = new OAC1(2, Math.max(1, Math.round(durMs / 1000 * SR1)), SR1);
@@ -10306,15 +10375,17 @@ var VPR = {
           s1.start(plan[k1].off / 1000);
         }
         return oc1.startRendering();
-      }).then(function (ab1) { return ab1 ? v17encAudio(ab1, AOPT) : null; })
+      }).then(function (ab1) { return (ab1 && ab1.packets) ? ab1 : (ab1 ? v17encAudio(ab1, AOPT) : null); })
         .catch(function () { return vpSilence(durMs); });
     });
     audioP = audioReady;
     window.__vpStage = 'font';
     return v17loadFont().then(function () { window.__vpStage = 'codec'; return audioP; }).then(function (auPre) {
-      var aacPre = !!(auPre && auPre.kind === 'aac');
+      /* v20.28: mp4 مسموح لو الصوت AAC أو MP3 ممرّر زي ما هو — الاتنين بيتشحنوا في واتساب. */
+      var mp4Audio = !!(auPre && (auPre.kind === 'aac' || auPre.kind === 'mp3'));
       window.__vpAudioKind = (auPre && auPre.kind) || 'none';
-      return vpPickVideo(W, H, aacPre);
+      window.__vpAuMs = (auPre && auPre.packets && auPre.packets.length) ? Math.round(auPre.packets[auPre.packets.length - 1].ts + (auPre.spf * 1000 / auPre.sr)) : 0;
+      return vpPickVideo(W, H, mp4Audio);
     }).then(function (vc) {
       window.__vpStage = 'encode:' + (vc && vc.codec);
       if (!vc) throw new Error('no-codec');
@@ -10333,6 +10404,13 @@ var VPR = {
          way the preview player does, so the highlight always walks. */
       var times = timesArr[0];
       var prog = 0;
+      /* v20.28: الصورة لازم تغطي الصوت كله. لو ملف الصوت أطول من التوقيتات،
+         نمدّ آخر آية لحد آخر إطار صوت. */
+      if (window.__vpAuMs && window.__vpAuMs > durMs + 40) {
+        plan[plan.length - 1].dur += (window.__vpAuMs - durMs);
+        durMs = window.__vpAuMs;
+        N = Math.max(2, Math.round(durMs / 1000 * FPS));
+      }
       window.__vpFrames = N;
       return vpEncode(cv, ctx, N, FPS, function (n) {
         var t = n * 1000 / FPS, active = -1, k, kk = -1;
@@ -10344,6 +10422,9 @@ var VPR = {
         for (k = 0; k < tt.length; k++) {
           if (tt[k] && lt >= tt[k][0] && lt < tt[k][1]) { active = k; break; }
         }
+        /* v20.28: بعد آخر كلمة الكارت كان بيرجع رمادي والصوت لسه شغال. نخلّي آخر
+           كلمة مضوّية لحد آخر إطار. */
+        if (active < 0 && tt.length && tt[tt.length - 1] && lt >= tt[tt.length - 1][1]) active = tt.length - 1;
         /* شريط التقدم بيقيس الفيديو كله، مش الآية الواحدة */
         var fade = 1;
         if (t < 420) fade = t / 420;
@@ -10361,9 +10442,10 @@ var VPR = {
              the failure we are trying to end. No AAC means the proven webm path instead.
              __vpForceMp4 is a harness hook and is never set by the app. */
           var aacOk = !!(AOPT && AOPT.kind === 'aac');
+          var mp3Ok = !!(AOPT && AOPT.kind === 'mp3' && au && au.packets && au.packets.length);
           window.__vpDesc = vf.desc ? Array.prototype.slice.call(vf.desc.subarray(0, 24)).join(',') : 'none';
           window.__vpS0 = Array.prototype.slice.call(vf[0].data.subarray(0, 16)).join(',') + ' key=' + vf[0].key + ' n=' + vf.length;
-          var useMp4 = vc.mp4 && vf.desc && au && au.packets && au.packets.length && (aacOk || window.__vpForceMp4 === true);
+          var useMp4 = vc.mp4 && vf.desc && au && au.packets && au.packets.length && (aacOk || mp3Ok || window.__vpForceMp4 === true);
           /* the share button asked for mp4 and this phone promised it can make one. If the
              encoder turned out not to deliver AAC, do not quietly ship a webm: hand it back
              so the native encoder does the job. */
@@ -10374,8 +10456,8 @@ var VPR = {
             for (k = 0; k < au.packets.length; k++) asamp.push({ data: au.packets[k].data, delta: AOPT.delta });
             out = vpMp4({
               w: W, h: H, vTimescale: 60000, vDelta: 1000, vSamples: vsamp, vDesc: vf.desc,
-              aTimescale: 48000, aSamples: asamp, aKind: AOPT.kind, aDesc: au.head,
-              aChannels: 2, aSampleRate: 48000, aBitrate: 96000,
+              aTimescale: (au.sr || 48000), aSamples: asamp, aKind: AOPT.kind, aDesc: au.head,
+              aChannels: 2, aSampleRate: (au.sr || 48000), aBitrate: 96000,
               durationMs: Math.round(N * 1000 / FPS)
             });
             mime = 'video/mp4'; ext = 'mp4';
