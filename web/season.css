@@ -248,3 +248,7 @@ html[data-skin="ramadan"] input::placeholder{color:#5A6B60!important; opacity:1}
 /* ---- الشريحة المختارة: خلفيتها ذهبية فعلًا، فنصها يبقى غامق ---- */
 html[data-skin="ramadan"] .suntabs .chip.on, html[data-skin="ramadan"] .suntabs .chip.on *,
 html[data-skin="ramadan"] .chips .chip.on, html[data-skin="ramadan"] .chips .chip.on *{color:#1A1206!important}
+
+/* ---- نجوم الشريط ما تلمسش الشريحة المختارة: الشريحة بتنزل شوية والنجوم بتصغر ---- */
+html[data-skin="ramadan"] .nav::before{top:1px; height:5px; background-size:26px 5px; opacity:.55}
+html[data-skin="ramadan"] .nav button.on{margin-top:5px}
