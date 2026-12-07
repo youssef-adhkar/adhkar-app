@@ -734,6 +734,14 @@
       ((t && t.imsak && t.lastThird) ? '<div class="v20-night">' + icon('moon', 12) +
         '<span>الإمساك ' + fmtTime(t.imsak) + '</span><i>·</i><span>الثلث الأخير ' + fmtTime(t.lastThird) + '</span></div>' : '') +
       '</div>';
+    /* v20.43: لما التنبيهات الدقيقة تكون مقفولة، النظام بيأجّل الأذان لوقت تاني
+       والتطبيق كان بيسكت عن ده. السطر ده بيقول له النتيجة قبل ما تحصل، والزرار
+       بيفتح إذن التنبيهات الدقيقة نفسه. */
+    var _ps = permState();
+    if (_ps && _ps.exact === false) {
+      h += '<div class="card v20-warn"><div class="muted">التنبيهات الدقيقة مش مفعّلة، فالأذان ممكن يتأخر عن وقته لأن النظام بيأجّله.</div>' +
+        '<div class="btn-row" style="margin-top:8px"><button class="btn btn-ghost" onclick="App.askPerm(\'exact\')">فعّل التنبيهات الدقيقة</button></div></div>';
+    }
     h += seasonCard();
     h += '<div class="v20-quick">' +
       '<button class="v20-q" onclick="App.go(\'mushaf\')">' + icon('book', 22) + '<span>المصحف</span></button>' +

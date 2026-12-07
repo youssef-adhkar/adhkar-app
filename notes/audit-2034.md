@@ -180,3 +180,15 @@ Auto-measure harness against /tmp/mwp after the 20.39/20.40 patches: ch-01 403 m
 **Harness evidence** (`/tmp/cdp/rec42.js`, real MediaRecorder, real canvas, tone.wav audio, bridge stubbed): the button reads "احفظ الفيديو", the notice line is present, recording progressed 33% → 66% → 100% over the 3 s clip, `saveVideo` received `sakinah-<ts>.webm` with mime `video/webm` and a 1,289,568-char base64 payload, the screen then showed `Download/Sakinah/sakinah-<ts>.webm` with the open and share buttons, `keepOn` went true at the start and false at the end, and there were no JS errors.
 
 **Unproven on device:** the three native changes (mwRead codes, gzip check, keepOn) cannot run here; the save call was stubbed; and the real recitation audio path (a network URL through the element) was replaced in the harness by a local tone.
+
+## F8 (medium-high) - a denied exact-alarm permission silently delays the adhan
+
+Read: every `setExactAndAllowWhileIdle` site in the native code (`Scheduler.smali` 359, 440, 554, 2204, 2411, 2525; `V11.smali` 362, 1030; `NotifyReceiver.smali` 127) and the capability check in `Bridge.smali` 7126-7170.
+
+- Eight of the nine sites are wrapped twice: `setExactAndAllowWhileIdle` first, and on any exception they fall back to `AlarmManager.set(...)`, which is inexact. Doze can defer an inexact alarm by fifteen minutes or much longer, so the adhan arrives late and nothing on screen says the time changed.
+- The ninth, `NotifyReceiver.smali:127`, has no fallback at all: if the exact call throws, the alarm is simply never set and the failure is swallowed.
+- The permission state itself is exposed (`permStatus().exact`) and shown as a row in the setup screen, but only there. Nothing at the moment of scheduling, and nothing on the home screen, says the adhan may now be late.
+
+Fix shipped in the page (no native risk): the home screen now shows a line and a button when `permStatus().exact === false` - "التنبيهات الدقيقة مش مفعّلة، فالأذان ممكن يتأخر عن وقته لأن النظام بيأجّله" - and the button calls the existing `askPerm('exact')`, which opens the exact-alarm permission.
+Harness (`/tmp/cdp/exact43.js`): with `exact:false` the line and the button are present on the home screen; with `exact:true` both are gone; no JS errors.
+Still open on the native side (not fixed): the missing fallback in `NotifyReceiver.smali:127`, and recording in `dlStatus`/diagnostics that a fallback to an inexact alarm actually happened, so the app can say which prayer was scheduled inexactly instead of only that the permission is off.
