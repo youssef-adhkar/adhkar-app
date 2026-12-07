@@ -37,3 +37,13 @@ first transition reads as a hang rather than a cut.
 Export the same three-ayah clip after the fix and run `framediff.py` on it: the pops should
 become many small per-frame changes and the long frozen runs should disappear. Do not claim a
 fix from reading the diff.
+
+## Second defect found in the same path (product, not pixels)
+The exporter already fakes word timing for reciters that have none: when `quran-align`
+returns no timings the words carry -1 and the clip spreads the ayah's duration across them
+so the gold highlight still walks (see `vpExportClip` in app.js, around the `timesArr` /
+`vpTimes` block). A reciter with no real timing therefore looks exactly like one with it.
+
+Required change: if the reciter has no word timings, colour the whole ayah as one unit over
+its own audio duration and show one short line saying word timing is not available for that
+reciter. Two tiers must be visible to the user, never inferred.
