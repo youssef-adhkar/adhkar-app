@@ -2917,6 +2917,8 @@
     try { diagLine('dlStatus', String(n.dlStatus ? n.dlStatus() : 'no method')); } catch (e) { diagLine('dlStatus', 'ERR ' + e); }
     diagLine('parts', MWB.PARTS.length + ' total=' + MWB.total);
     try { var _df = devFree(); diagLine('device free MB', _df >= 0 ? String(Math.round(_df / 1048576)) : 'unknown'); } catch (e) {}
+    try { diagLine('export mime', String(VP_REC.mime || 'not picked yet')); } catch (e) {}
+    try { diagLine('export save', String(window.__vpSave || 'none')); } catch (e) {}
     if (navigator.storage && navigator.storage.estimate) {
       navigator.storage.estimate().then(function (est) {
         diagLine('space MB', 'quota=' + Math.round((est.quota || 0) / 1048576) + ' usage=' + Math.round((est.usage || 0) / 1048576));
@@ -10889,7 +10891,15 @@ var VPR = {
      عنصر الصوت اللي المشغّل بيستخدمه، وبعدين الملف بيروح لمكان الحفظ على الجهاز.
      المسار القديم (WebCodecs + muxer مكتوب بالإيد) سايبه في الملف تحت لكن مش مربوط
      بأي زرار: بنرجع له لو webm طلع مشكلة في المشاركة عند حد. */
-  var VP_REC = { on: 0, el: null, rec: null, raf: 0 };
+  var VP_REC = { on: 0, el: null, rec: null, raf: 0, mime: '' };
+  /* v20.46: نوع الترميز اللي الجهاز اختاره بيظهر في رسالة الفشل وفي التشخيص،
+     عشان لو جهاز اختار mp4 والحفظ فشل نعرف على طول بدل التخمين. */
+  function vpMimeTag() {
+    var m = String(VP_REC.mime || '');
+    if (m.indexOf('mp4') >= 0) return 'mp4';
+    if (m.indexOf('webm') >= 0) return 'webm';
+    return 'غير معروف';
+  }
   function vpRecMime() {
     if (!window.MediaRecorder || !window.MediaRecorder.isTypeSupported) return '';
     var m = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
@@ -10912,6 +10922,7 @@ var VPR = {
     if (!n || !n.saveVideo) { toast('الحفظ على الجهاز مش متاح في النسخة دي'); return; }
     var mime = vpRecMime();
     if (!mime) { toast('الجهاز ده ما بيسجّلش فيديو من التطبيق'); return; }
+    VP_REC.mime = mime;
     var d = VP.data;
     if (!d || !d.segs || !d.segs.length) { toast('جهّز الآيات الأول'); return; }
     var W = 720, H = (VS.size === '1:1' ? 720 : 1280);
@@ -10998,7 +11009,7 @@ var VPR = {
       VP.busy = false;
       if (aborted) return;
       var blob = new Blob(chunks, { type: mime.split(';')[0] });
-      if (!blob.size) { toast('التسجيل طلع فاضي، جرّب تاني'); return; }
+      if (!blob.size) { toast('التسجيل طلع فاضي (' + vpMimeTag() + ')، جرّب تاني'); return; }
       var fr = new FileReader();
       fr.onerror = function () { toast('ما قدرتش أقرا الملف اللي اتسجل'); };
       fr.onload = function () {
@@ -11007,6 +11018,7 @@ var VPR = {
         var nm = 'sakinah-' + Date.now() + '.' + ext;
         var r = '';
         try { r = String(n.saveVideo(nm, b64, mime.split(';')[0]) || ''); } catch (e) { r = 'ERR|call|' + e; }
+        window.__vpSave = String(r || '');
         var p = r.split('|'), box = document.getElementById('vpDone');
         if (p[0] === 'OK') {
           toast('الفيديو اتحفظ في Downloads/Sakinah');
@@ -11016,7 +11028,7 @@ var VPR = {
             '<button class="btn btn-ghost" onclick="App.vpShareSaved(\'' + esc(nm) + '\')">شارك</button></div>';
           window.__vpLastB64 = b64;
         } else {
-          toast('الحفظ فشل: ' + (p[2] || r));
+          toast('الحفظ فشل: ' + (p[2] || r) + ' (' + vpMimeTag() + ')');
           if (box) box.textContent = String(r).slice(0, 200);
         }
       };
