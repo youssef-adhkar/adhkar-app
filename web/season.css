@@ -236,3 +236,15 @@ html[data-skin="ramadan"] .topbar::before{animation:skGlow 820ms ease-out 1 both
   html[data-skin="ramadan"] .brand .mark,
   html[data-skin="ramadan"] .topbar::before{animation:none!important}
 }
+
+/* ---- خانات الكتابة في رمضان: خلفية فاتحة ونص غامق، بدل أبيض على أبيض ---- */
+html[data-skin="ramadan"] input[type="text"], html[data-skin="ramadan"] input[type="search"],
+html[data-skin="ramadan"] input[type="number"], html[data-skin="ramadan"] input:not([type]),
+html[data-skin="ramadan"] .pn, html[data-skin="ramadan"] .tin{
+  background:#F8F2DF!important; color:#12211A!important; border-color:rgba(233,203,123,.65)!important;
+}
+html[data-skin="ramadan"] input::placeholder{color:#5A6B60!important; opacity:1}
+
+/* ---- الشريحة المختارة: خلفيتها ذهبية فعلًا، فنصها يبقى غامق ---- */
+html[data-skin="ramadan"] .suntabs .chip.on, html[data-skin="ramadan"] .suntabs .chip.on *,
+html[data-skin="ramadan"] .chips .chip.on, html[data-skin="ramadan"] .chips .chip.on *{color:#1A1206!important}

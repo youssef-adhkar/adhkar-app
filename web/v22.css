@@ -503,3 +503,8 @@ html[data-paper="dark"] #viewer .mtext{ color:#e9e2cf !important; }
 html[data-paper="dark"] #viewer .mtext .mph,html[data-paper="dark"] #viewer .mtext .mph b,html[data-paper="dark"] #viewer .mtext .an,html[data-paper="dark"] #viewer .mtext .sbanner span,html[data-paper="dark"] #viewer .mtext .mpn span{ color:#d6b25e !important; }
 html[data-paper="dark"] #viewer .mtext .w.saj{ color:#E0BE79 !important; }
 html[data-paper="dark"] #viewer .mtext .an{ border-color:rgba(214,178,94,.45) !important; }
+
+/* شرائح التصنيف: مسافة على الحرفين عشان آخر شريحة ما تتقطعش على حرف الشاشة */
+.chips{padding-inline:14px}
+.suntabs{flex-wrap:wrap; overflow-x:visible; padding-inline:6px}
+.suntabs .chip{flex:0 1 auto}

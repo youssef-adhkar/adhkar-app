@@ -1613,7 +1613,7 @@
       for (var c = 0; c < cats.length; c++) {
         chips += '<button class="chip' + (S.sunCat === c ? ' on' : '') + '" onclick="App.sunCat(' + c + ')">' + esc(cats[c]) + '</button>';
       }
-      h += '<div class="hsearch"><input id="hq" type="search" inputmode="search" placeholder="ابحث في ' + HAD().length + ' حديثًا: نص، شرح، أو مصدر" oninput="App.search(this.value)" value="' + esc(S.sunQ || '') + '"></div>' +
+      h += '<div class="hsearch"><input id="hq" type="search" inputmode="search" placeholder="ابحث في ' + ar(HAD().length) + ' حديثًا: نص، شرح، أو مصدر" oninput="App.search(this.value)" value="' + esc(S.sunQ || '') + '"></div>' +
         '<div class="hnumrow">' +
         '<input id="hno" class="hnoin" type="number" inputmode="numeric" placeholder="رقم الحديث" min="1" max="' + HAD().length + '" onkeydown="if(event.key===\'Enter\')App.jumpHadith()">' +
         '<button class="btn btn-sm" onclick="App.jumpHadith()">افتح</button>' +
@@ -2310,7 +2310,7 @@
       }
     }
     el.innerHTML = out || '<div class="muted" style="padding:8px 4px">لا توجد نتائج. جرّب كلمة أخرى.</div>';
-    afterRender();
+    try { afterRender(); } catch (e2) { window.__arErr = String(e2 && e2.message); }
   }
 
   /* ---------------- B: whole-app search ---------------- */
