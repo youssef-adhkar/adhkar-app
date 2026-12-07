@@ -10134,163 +10134,135 @@
     } catch (e) {}
   }, UPDATE_CHECK_DELAY);
 
-  /* finger-driven 3D mushaf page flip: corner peel + curl (transform/opacity only) */
+  /* ================= v20.12: قلب الصفحة بالسحب =================
+     الصفحتان ملتصقتان: اللي عندك بتتحرك مع صبعك، واللي بعدها لازقة فيها وبتيجي
+     معاها. الحركة كلها transform على عنصرين، من غير ٣د ولا ظلال ولا إعادة رسم،
+     عشان تبقى خفيفة. ولو سبت قبل ربع عرض الصفحة بترجع مكانها. */
   (function () {
-    if (V20.reduce) return;
     var body = document.getElementById('vBody');
     if (!body) return;
-    var active = false, page = null, under = null, cast = null, back = null, curl = null;
-    var W = 1, H = 1, startX = 0, startY = 0, dx = 0, lock = null, deg = 0, dir = 1, raf = 0;
-    var ORG_R = '100% 88%', ORG_L = '0% 88%';   /* pivot biased to the bottom corner, not the edge midpoint */
-    var MAXD = 178, COMMIT = 58;
+    var page = null, nei = null, dragging = false, lock = null, dir = 1;
+    var startX = 0, startY = 0, W = 1, H = 1, dx = 0, raf = 0, moved = 0;
+    var COMMIT = 0.22;      /* نسبة العرض اللي تكفي للتقليب */
+    var MAXV = 1.6;         /* أقصى سرعة تقليب */
 
-    function pathOf(p) { try { return imgPath(p); } catch (e) { return ''; } }
     function nextPage(d) {
       var l = S.viewerList || [], i = (S.viewerIdx || 0) + d;
       return (i < 0 || i >= l.length) ? null : l[i];
     }
-    function box(el) {
-      var pr = page.getBoundingClientRect(), br = body.getBoundingClientRect();
-      el.style.left = (pr.left - br.left + body.scrollLeft) + 'px';
-      el.style.top = (pr.top - br.top + body.scrollTop) + 'px';
-      el.style.width = pr.width + 'px';
-      el.style.height = pr.height + 'px';
-      return el;
-    }
-    /* neighbour page rendered with the same renderer the viewer uses (text or image mode) */
-    function nei(p) {
+    function buildNei(p) {
       var txt = pageAyahs(p).length > 0;
       var el = document.createElement('div');
-      el.className = 'mpage mp-nei' + (txt ? ' txt' : ' imode');
+      el.className = 'mpage mp-nei mp-drag' + (txt ? ' txt' : ' imode');
       el.innerHTML = txt
         ? textPageHTML(p) + '<div class="pnum">' + ar(p) + '</div>'
         : '<div class="pwrap"><img src="' + imgPath(p) + '" alt=""></div><div class="pnum">' + ar(p) + '</div>';
+      var r = page.getBoundingClientRect(), br = body.getBoundingClientRect();
+      el.style.position = 'absolute';
+      el.style.left = (r.left - br.left + body.scrollLeft) + 'px';
+      el.style.top = (r.top - br.top + body.scrollTop) + 'px';
+      el.style.width = r.width + 'px';
+      el.style.height = r.height + 'px';
+      el.style.margin = '0';
+      el.style.zIndex = '0';
+      el.style.pointerEvents = 'none';
+      el.style.willChange = 'transform';
+      body.appendChild(el);
       return el;
     }
-    function buildUnder() {
-      var p = nextPage(dir); if (p === null) return null;
-      var el = box(document.createElement('div')); el.className = 'mp-under';
-      el.appendChild(nei(p)); return el;
+    function paint() {
+      page.style.transform = 'translate3d(' + dx.toFixed(2) + 'px,0,0)';
+      if (nei) nei.style.transform = 'translate3d(' + (dx + dir * W).toFixed(2) + 'px,0,0)';
     }
-    function buildCast() { var el = box(document.createElement('div')); el.className = 'mp-cast'; return el; }
-    function buildBack() {
-      var p = nextPage(dir); if (p === null) return null;
-      var el = box(document.createElement('div')); el.className = 'mp-back';
-      el.style.transformOrigin = (dir > 0 ? ORG_R : ORG_L);
-      el.appendChild(nei(p)); return el;
-    }
-    function buildCurl() { var el = document.createElement('div'); el.className = 'mp-curl'; return el; }
-
-    function setup() {
-      page.classList.add('flipping');
-      page.style.transformOrigin = (dir > 0 ? ORG_R : ORG_L);
-      under = buildUnder(); if (under) body.insertBefore(under, page);
-      cast = buildCast(); if (cast) { cast.style.transformOrigin = dir > 0 ? '100% 50%' : '0% 50%'; body.insertBefore(cast, page); }
-      back = buildBack(); if (back) body.insertBefore(back, page);
-      curl = buildCurl(); page.appendChild(curl);
-    }
-    /* single paint path: pointer drag, spring, and the filmstrip probe all land here */
-    function paint(angle) {
-      var p = Math.max(0, Math.min(1, Math.abs(angle) / MAXD));
-      var sg = dir > 0 ? 1 : -1, AX = 0;
-      var skew = 7.5 * Math.sin(Math.PI * Math.min(1, p / 0.72)) * sg;  /* corner-first: diagonal leading edge, gone by ~70% */
-      var rz = ' rotate(' + skew.toFixed(2) + 'deg)';
-      if (!sheet) page.style.transform = (AX ? 'rotate3d(1,' + (AX * sg) + ',0,' + (angle * sg) + 'deg)' : 'rotateY(' + (angle * sg) + 'deg)') + rz;
-      if (under) under.style.opacity = p < 0.02 ? '0' : '1';
-      if (curl) {
-        curl.style.opacity = (0.10 + 0.80 * p).toFixed(3);
-        curl.style.transform = 'translateX(' + (sg * p * 14).toFixed(2) + '%)';
-      }
-      if (cast) {
-        cast.style.opacity = (0.62 * Math.min(1, p * 1.6)).toFixed(3);
-        cast.style.transform = 'translateX(' + (sg * (18 - p * 34)).toFixed(2) + '%) scaleX(' + (1 - 0.30 * p).toFixed(3) + ')';
-      }
-      if (back) back.style.transform = AX ? ('rotate3d(1,' + (AX * sg) + ',0,' + ((angle * sg) + 180 * sg) + 'deg)') : ('rotateY(' + ((angle * sg) + 180 * sg) + 'deg)');
-    }
-    function teardown() {
-      if (page) page.style.visibility = '';
-      if (under && under.parentNode) under.parentNode.removeChild(under);
-      if (cast && cast.parentNode) cast.parentNode.removeChild(cast);
-      under = cast = null;
-      if (back && back.parentNode) back.parentNode.removeChild(back);
-      back = null;
-      if (page) {
-        page.classList.remove('flipping');
-        page.style.transform = ''; page.style.transformOrigin = '';
-        if (curl && curl.parentNode) curl.parentNode.removeChild(curl);
-      }
-      curl = null;
-    }
-    function stopRaf() { if (raf) { cancelAnimationFrame(raf); raf = 0; } }
-    /* damped spring settle: tiny overshoot on commit, soft return on cancel */
-    function spring(from, to, zeta, done) {
-      var t0 = performance.now(), w = 15.5, prev = from;
+    function settle(to, done) {
       stopRaf();
+      var from = dx, t0 = performance.now(), dur = Math.min(280, Math.max(120, Math.abs(to - from) * 0.55));
       function step(t) {
-        var dt = Math.min(48, t - t0) / 1000; t0 = t;
-        var wd = w * Math.sqrt(1 - zeta * zeta);
-        var e = Math.exp(-zeta * w * dt);
-        var cur = to + (prev - to) * e * Math.cos(wd * dt);
-        prev = cur;
-        if (Math.abs(cur - to) < 0.35 && Math.abs(prev - to) < 0.35) { paint(to); raf = 0; done && done(); return; }
-        paint(cur);
-        raf = requestAnimationFrame(step);
+        var k = Math.min(1, (t - t0) / dur);
+        var e = 1 - Math.pow(1 - k, 3);       /* ease-out cubic: خفيف وما بيتردّدش */
+        dx = from + (to - from) * e;
+        paint();
+        if (k < 1) { raf = requestAnimationFrame(step); return; }
+        raf = 0;
+        done && done();
       }
       raf = requestAnimationFrame(step);
     }
-
+    function stopRaf() { if (raf) { cancelAnimationFrame(raf); raf = 0; } }
+    function clear() {
+      page.style.transform = '';
+      page.style.willChange = '';
+      page.style.zIndex = '';
+      if (nei && nei.parentNode) nei.parentNode.removeChild(nei);
+      nei = null;
+      body.classList.remove('mp-dragging');
+      dragging = false; lock = null; dx = 0;
+    }
+    function go(d) {
+      var btn = document.getElementById(d > 0 ? 'vNext' : 'vPrev');
+      if (btn) { btn.click(); return; }
+      if (window.App && App.vStep) { try { App.vStep(d); } catch (e) {} }
+    }
     body.addEventListener('pointerdown', function (e) {
-      if (window.__noCurl) return;
-      if (raf) return;
-      page = e.target && e.target.closest ? e.target.closest('.mpage') : null;
-      if (!page) return;
-      active = true; lock = null; dx = 0; deg = 0;
+      if (V20.reduce) return;
+      if (raf || dragging) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      var pg = e.target && e.target.closest ? e.target.closest('.mpage') : null;
+      if (!pg) return;
+      page = pg; lock = null; dx = 0; moved = 0;
       startX = e.clientX; startY = e.clientY;
       var r = page.getBoundingClientRect(); W = r.width || 1; H = r.height || 1;
+      dragging = true;
+      /* الإصبع ممكن يخرج بره العنصر أو الشاشة وقت السحب: نمسك المؤشر عشان ما نضيّعش الإفلات */
+      try { body.setPointerCapture(e.pointerId); } catch (_e) {}
     }, { passive: true });
 
     body.addEventListener('pointermove', function (e) {
-      if (!active || !page) return;
-      dx = e.clientX - startX;
-      var dy = e.clientY - startY;
+      if (!dragging || !page) return;
+      var mx = e.clientX - startX, my = e.clientY - startY;
       if (lock === null) {
-        if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
-        lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
-        if (lock !== 'x') return;
-        dir = dx < 0 ? 1 : -1;
-        setup();
+        if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+        if (Math.abs(my) > Math.abs(mx) * 1.2) { dragging = false; page = null; return; }  /* تمرير راسي: سيبها */
+        lock = 'x';
+        dir = mx < 0 ? 1 : -1;
+        var np = nextPage(dir);
+        if (np === null) { dragging = false; page = null; return; }   /* مفيش صفحة بعدها */
+        body.classList.add('mp-dragging');
+        nei = buildNei(np);
+        page.style.willChange = 'transform';
+        page.style.zIndex = '2';
       }
-      if (lock !== 'x') return;
-      var p = Math.max(0, Math.min(1, Math.abs(dx) / W));
-      deg = p * MAXD;
-      paint(deg);
+      dx = mx;
+      var lim = W * 1.02;
+      if (dx > lim) dx = lim;
+      if (dx < -lim) dx = -lim;
+      moved = Math.abs(dx);
+      paint();
     }, { passive: true });
 
     function end() {
-      if (!active || !page) return;
-      active = false;
-      var pg = page, d = deg, ok = (lock === 'x' && d > COMMIT);
-      if (lock !== 'x') { teardown(); page = null; return; }
+      if (!dragging || !page) return;
+      var ok = lock === 'x' && Math.abs(dx) > W * COMMIT;
       if (!ok) {
-        spring(d, 0, 0.85, function () { teardown(); page = null; });
+        var back = page;
+        settle(0, function () { clear(); });
         return;
       }
-      V20.hap('tap');
-      spring(d, MAXD, 0.58, function () {
-        V20.hap('bead');
-        var dd = dir;
-        teardown();
-        var btn = document.getElementById(dd > 0 ? 'vNext' : 'vPrev');
-        if (btn) btn.click();
-        else if (window.App && App.vStep) { try { App.vStep(dd); } catch (e) {} }
-        page = null;
+      var d = dir;
+      settle(-d * W, function () {
+        try { V20.hap('tap'); } catch (e) {}
+        clear();
+        go(d);
       });
     }
     body.addEventListener('pointerup', end, { passive: true });
     body.addEventListener('pointercancel', end, { passive: true });
-
+    body.addEventListener('lostpointercapture', end, { passive: true });
+    /* شبكة أمان: لو الإفلات اتسلّم بره العنصر */
+    document.addEventListener('pointerup', function () { if (dragging) end(); }, true);
+    /* مفيش تصفح باللمس على عناصر التحكم */
+    body.addEventListener('dragstart', function (e) { e.preventDefault(); });
   })();
-  try { window.__noCurl = true; } catch (e) {}
 
   /* ================= v20.11: فهرس بحث واحد =================
      قبل كده كل حرف في خانة البحث كان بيعيد تطبيع نص المكتبة كله (أكتر من ١١ ألف
