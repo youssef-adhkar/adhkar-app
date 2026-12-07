@@ -5631,6 +5631,23 @@
     var base = parseFloat(load('mfs', '1.42')) || 1.42;
     var lh = parseFloat(load('mlh', '2.45')) || 2.45;
     lh = Math.max(1.95, Math.min(2.18, lh));
+    /* v20.32: نتيجة الضبط بتتخزن مع الصفحة. البحث الثنائي تحت بيقيس الصفحة كلها
+       حوالي ٦٠ مرة، وكل قياس بيجبر المتصفح يعمل layout. الصفحة اللي اتظبطت قبل كده
+       بنفس المقاس والخط والثيم بتاخد نتيجتها على طول من غير أي قياس. */
+    var _fam = '';
+    try { _fam = getComputedStyle(m).fontFamily || ''; } catch (e0) {}
+    var _ck = (m.getAttribute('data-p') || '') + '|' + box + '|' + base + '|' + lh + '|' + _fam + '|' +
+      (document.documentElement.getAttribute('data-theme') || '') + '|' + (document.documentElement.getAttribute('data-paper') || '');
+    var _hit = _fitCache[_ck];
+    if (_hit) {
+      m.style.setProperty('font-size', _hit.fs, 'important');
+      m.style.setProperty('line-height', _hit.lh, 'important');
+      body.style.overflowY = _hit.ov;
+      S.vfit = parseFloat(_hit.fs);
+      _fitKey = m.getAttribute('data-p'); _fitTries = 0;
+      return;
+    }
+    var lhFin = lh;
     m.style.setProperty('line-height', lh.toFixed(2), 'important');
     function used() {
       /* the last ayah marker sits after the last word, so both count */
@@ -5678,19 +5695,29 @@
         if (nlh <= lh) break;
       }
       m.style.setProperty('line-height', nlh.toFixed(3), 'important');
+      lhFin = nlh;
     }
     body.style.overflow = ov;
-    body.style.overflowY = (used() > box + 1) ? 'auto' : '';
+    var _ovy = (used() > box + 1) ? 'auto' : '';
+    body.style.overflowY = _ovy;
     S.vfit = best;
     var pageKey = m.getAttribute('data-p');
     if (pageKey !== _fitKey) { _fitKey = pageKey; _fitTries = 0; }
     var gap = box - used();
+    /* النتيجة بتتخزن بس لما تكون مستقرة والخطوط حمّلت. أول ضبط بيحصل قبل ما الخط
+       يجهز وبيطلع مقاس تاني، فلو خزناه الصفحة هتفتح بمسافة سطور غلط بعد كده. */
+    if (document.fonts && document.fonts.status === 'loaded' && gap > -3 && gap < 9) {
+      _fitCache[_ck] = { fs: best.toFixed(2) + 'rem', lh: lhFin.toFixed(3), ov: _ovy };
+      var _cks = [];
+      for (var _q in _fitCache) if (_fitCache.hasOwnProperty(_q)) _cks.push(_q);
+      if (_cks.length > 60) { for (var _r = 0; _r < _cks.length - 60; _r++) delete _fitCache[_cks[_r]]; }
+    }
     if ((gap > 8 || gap < -2) && _fitTries < 4 && !(document.querySelector('.mp-dragging'))) {
       _fitTries++;
       requestAnimationFrame(function () { if (S.viewer) fitMushaf(); });
     }
   }
-  var _fitKey = '', _fitTries = 0, _fitPend = 0;
+  var _fitKey = '', _fitTries = 0, _fitPend = 0, _fitCache = {};
   var _fitT = [];
   function fitWhenReady() {
     try {
@@ -11616,6 +11643,7 @@ var VPR = {
       el.style.zIndex = '0';
       el.style.pointerEvents = 'none';
       el.style.willChange = 'transform';
+      el.style.transition = 'none';
       body.appendChild(el);
       return el;
     }
@@ -11647,11 +11675,65 @@ var VPR = {
       page.style.transform = '';
       page.style.willChange = '';
       page.style.zIndex = '';
+      page.style.transition = '';
       if (nei && nei.parentNode) nei.parentNode.removeChild(nei);
       nei = null;
       body.classList.remove('mp-dragging');
       dragging = false; lock = null; dx = 0;
+      /* الصفحة اتغيّرت أو رجعت: صفحتي الجنب القدام بيشيلوا، والجديد بيتحضّر في وقت الفراغ */
+      dropPre();
+      prefetchLater();
       if (_fitPend) { _fitPend = 0; requestAnimationFrame(function () { if (S.viewer) fitMushaf(); }); }
+    }
+    /* ---- v20.32: تحضير صفحتي الجنب قبل اللمس ----
+       الصفحة اللي بعدها واللي قبلها بيتعملوا ويتقاسوا في وقت الفراغ بعد ما الصفحة
+       الحالية تستقر. وقت السحب نفسه مفيش بناء HTML ولا قياس ولا layout: الحركة
+       كلها transform على طبقتين جاهزتين. */
+    var pres = {}, preTimer = 0, _selfApp = 0;
+    function dropPre(keep) {
+      for (var k in pres) if (pres.hasOwnProperty(k) && !(keep && keep[k])) {
+        if (pres[k] && pres[k].el && pres[k].el.parentNode) pres[k].el.parentNode.removeChild(pres[k].el);
+        delete pres[k];
+      }
+    }
+    function prefetchLater() {
+      if (preTimer) clearTimeout(preTimer);
+      preTimer = setTimeout(function () { preTimer = 0; try { prefetchNow(); } catch (e1) {} }, 160);
+    }
+    function prefetchNow() {
+      if (dragging || raf || document.querySelector('.mp-dragging')) return;
+      var pg = body.querySelector('.mpage');
+      if (!S.viewer || !pg) { dropPre(); return; }
+      var r = pg.getBoundingClientRect(), br = body.getBoundingClientRect();
+      var g = br.left + ':' + br.top + ':' + br.width + ':' + r.width;
+      NGEOM.r = r; NGEOM.br = br;
+      var want = {}, dirs = [1, -1], k;
+      for (k = 0; k < 2; k++) {
+        var d = dirs[k], np = nextPage(d);
+        if (np === null) continue;
+        if (pres[d] && pres[d].p === np && pres[d].el && pres[d].el.parentNode && pres[d].g === g) { want[d] = pres[d]; continue; }
+        _selfApp = 1;
+        var el = buildNei(np);
+        _selfApp = 0;
+        el.style.transform = 'translate3d(0,0,0)';   /* يستنى تحت الصفحة الحالية، مش جنبها */
+        want[d] = { p: np, el: el, d: d, w: r.width, g: g };
+      }
+      dropPre(want);
+      pres = want;
+      /* شبكة أمان: أي صفحة جنب قديمة اتسابت في الـDOM بتتشال */
+      var _all = body.querySelectorAll('.mp-nei'), _keep = [];
+      for (var _d in want) if (want.hasOwnProperty(_d)) _keep.push(want[_d].el);
+      for (var _i = 0; _i < _all.length; _i++) if (_keep.indexOf(_all[_i]) < 0) _all[_i].parentNode.removeChild(_all[_i]);
+      try { pg.style.zIndex = '2'; pg.style.willChange = 'transform'; } catch (e2) {}
+    }
+    function takePre(np, d) {
+      var el = null;
+      var g = NGEOM.br ? (NGEOM.br.left + ':' + NGEOM.br.top + ':' + NGEOM.br.width + ':' + (NGEOM.r ? NGEOM.r.width : 0)) : '';
+      var hit = pres[d];
+      if (hit && hit.p === np && hit.el && hit.el.parentNode && hit.g === g) { el = hit.el; delete pres[d]; }
+      else { el = buildNei(np); }
+      el.style.transform = 'translate3d(' + (d * W).toFixed(2) + 'px,0,0)';
+      return el;
     }
     function go(d) {
       var btn = document.getElementById(d > 0 ? 'vNext' : 'vPrev');
@@ -11685,9 +11767,11 @@ var VPR = {
         var np = nextPage(dir);
         if (np === null) { dragging = false; page = null; return; }   /* مفيش صفحة بعدها */
         body.classList.add('mp-dragging');
-        nei = buildNei(np);
+        /* v20.32: صفحة الجنب جاهزة قبل اللمس، فمفيش بناء ولا قياس في أول السحب */
+        nei = takePre(np, dir);
         page.style.willChange = 'transform';
         page.style.zIndex = '2';
+        page.style.transition = 'none';   /* v20.32: الحركة تتبع الصبع بالظبط من غير تنعيم */
       }
       /* سرعة الصبع، عشان الرعشة السريعة تقلّب من غير ما تحتاج تقطع ربع الصفحة */
       var nowT = performance.now(), dT = nowT - lastT;
@@ -11725,6 +11809,11 @@ var VPR = {
         S.vkeep = false;
       });
     }
+    try {
+      var _pmo = new MutationObserver(function () { if (!_selfApp) prefetchLater(); });
+      _pmo.observe(body, { childList: true });
+    } catch (e3) {}
+    prefetchLater();
     body.addEventListener('pointerup', end, { passive: true });
     body.addEventListener('pointercancel', end, { passive: true });
     body.addEventListener('lostpointercapture', end, { passive: true });
