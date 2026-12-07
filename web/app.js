@@ -4632,8 +4632,16 @@
       : '<div class="mpage' + still + (dir > 0 ? ' turnR' : dir < 0 ? ' turnL' : '') + '"><img src="' + imgPath(p) + '" alt="صفحة ' + p + '" class="pld" data-pg="1" decoding="async" fetchpriority="high" onerror="App.imgFail(' + p + ')"><div class="pnum">' + ar(p) + '</div>' + pageFootHTML(p, mode) + '</div>';
     var _pre = null;
     try { _pre = window.__mpAdopt ? window.__mpAdopt(p) : null; } catch (e7) { _pre = null; }
-    if (_pre) { vb.innerHTML = ''; vb.appendChild(_pre); }
+    if (_pre) {
+      /* v20.57: بنمسك مرجع الصفحة اللي سايبينها بس، من غير أي قياس أو layout
+         على لحظة القلب. تحويلها لجارة بيحصل في وقت الفراغ. */
+      var _old = vb.querySelector('.mpage');
+      vb.innerHTML = '';
+      vb.appendChild(_pre);
+      if (_old) { window.__mpKeepOld = _old; }
+    }
     else { vb.innerHTML = inner; }
+    S.__lastPage = p;
     pagePrefetch(p + 1);
     vb.classList.toggle('zoomed', (parseFloat(load('mzoom', '1')) || 1) > 1.001);
     S.vdir = 0;
@@ -6171,7 +6179,9 @@
   }
   function fitLines(m, body, box) {
     var k = mlKey(box, body), f = _mlfit[k];
+    if (f) { window.__mlFitHit = (window.__mlFitHit || 0) + 1; }
     if (!f) {
+      window.__mlFitMiss = (window.__mlFitMiss || 0) + 1;
       var pr = mlProbe(body);
       if (!pr || !pr.w) return;
       var avail = (body.clientWidth || 320) - 2;
@@ -6319,8 +6329,16 @@
       : '<div class="' + cls + ' imode"><div class="pwrap"><img src="' + imgPath(p) + '" alt="صفحة ' + p + '" class="pld" data-pg="1" decoding="async" fetchpriority="high" onerror="App.imgFail(' + p + ')"></div><div class="pnum">' + ar(p) + '</div>' + pageFootHTML(p, mode) + '</div>';
     var _pre = null;
     try { _pre = window.__mpAdopt ? window.__mpAdopt(p) : null; } catch (e7) { _pre = null; }
-    if (_pre) { vb.innerHTML = ''; vb.appendChild(_pre); }
+    if (_pre) {
+      /* v20.57: بنمسك مرجع الصفحة اللي سايبينها بس، من غير أي قياس أو layout
+         على لحظة القلب. تحويلها لجارة بيحصل في وقت الفراغ. */
+      var _old = vb.querySelector('.mpage');
+      vb.innerHTML = '';
+      vb.appendChild(_pre);
+      if (_old) { window.__mpKeepOld = _old; }
+    }
     else { vb.innerHTML = inner; }
+    S.__lastPage = p;
     pagePrefetch(p + 1);
     S.vdir = 0;
     vb.scrollTop = 0;
@@ -12751,6 +12769,7 @@ var VPR = {
       }
     }
     try { window.__mpPrefetch = function () { prefetchLater(); }; } catch (e5) {}
+
     try { window.__mpPres = function () { var o = []; for (var kk in pres) if (pres.hasOwnProperty(kk)) o.push(kk + ':' + pres[kk].p); return o.join(','); }; } catch (e10) {}
     /* v20.56: a turn that is not a drag (the next/previous buttons, a keyboard
        turn, anything that calls vStep) adopts the page that is already prepared
@@ -12784,6 +12803,27 @@ var VPR = {
       NGEOM.r = r; NGEOM.br = br;
       /* v20.56: الصفحة اللي جاية بتتحضّر أول ما الصفحة تستقر. اللي فاتت بتستنى
          وقت فراغ تاني، عشان تحضير صفحتين ورا بعض كان بيعمل وقفة محسوسة. */
+      /* v20.57: الصفحة اللي سيبناها بترجع جارة ورا زي ما هي — التحويل بيحصل هنا
+         في وقت الفراغ، مش على لحظة القلب. */
+      if (window.__mpKeepOld) {
+        var _ko = window.__mpKeepOld; window.__mpKeepOld = null;
+        var _knp = nextPage(-1);
+        if (_knp !== null && _knp === S.__lastPage && _ko && _ko.parentNode === null) {
+          try {
+            _ko.className = 'mpage mp-nei mp-drag' + (_ko.querySelector('.mtext') ? ' txt' : ' imode');
+            _ko.style.position = 'absolute';
+            _ko.style.left = (r.left - br.left + body.scrollLeft) + 'px';
+            _ko.style.top = (r.top - br.top + body.scrollTop) + 'px';
+            _ko.style.width = r.width + 'px'; _ko.style.height = r.height + 'px';
+            _ko.style.margin = '0'; _ko.style.zIndex = '0'; _ko.style.pointerEvents = 'none';
+            _ko.style.willChange = 'transform'; _ko.style.transition = 'none';
+            _ko.style.transform = 'translate3d(0,0,0)';
+            body.appendChild(_ko);
+            pres[-1] = { p: _knp, el: _ko, d: -1, w: r.width, g: g };
+            window.__mpStashed = (window.__mpStashed || 0) + 1;
+          } catch (e13) {}
+        }
+      }
       var want = {}, dirs = window.__mpBack ? [1, -1] : [1], k;
       for (k = 0; k < 2; k++) {
         var d = dirs[k], np = nextPage(d);
@@ -12804,6 +12844,11 @@ var VPR = {
           }
         } catch (e3) {}
         want[d] = { p: np, el: el, d: d, w: r.width, g: g };
+      }
+      /* v20.57: اللي في الاتجاه التاني بيفضل لو لسه صالح — مش بنعيد بناءه كل قلب */
+      for (var _kd in pres) if (pres.hasOwnProperty(_kd) && !want[_kd]) {
+        var _q = pres[_kd];
+        if (_q && typeof _q.p === 'number' && _q.el && _q.el.parentNode && _q.g === g) want[_kd] = _q;
       }
       dropPre(want);
       pres = want;
