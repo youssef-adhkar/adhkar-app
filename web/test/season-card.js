@@ -73,14 +73,20 @@ function parseCountdown(s) {                   /* "٦ س ٣٥ د ٥١ ث" -> sec
   await new Promise(r => ws.addEventListener('open', r));
   await send('Page.enable'); await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 430, height: 980, deviceScaleFactor: 2, mobile: true });
+  /* the card only exists inside a season, so the test runs on a fixed hijri date */
   await send('Page.addScriptToEvaluateOnNewDocument', { source: "localStorage.setItem('theme','night')" });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `(function(){var R=Date,R0=R.now();window.__R0=R0;window.__OFF=0;
+    function D(){ if(!arguments.length) return new R(R0+window.__OFF);
+      var a=[].slice.call(arguments); return new (Function.prototype.bind.apply(R,[null].concat(a)))(); }
+    D.now=function(){return R0+window.__OFF}; D.parse=R.parse; D.UTC=R.UTC; D.prototype=R.prototype; window.Date=D;})();` });
   await send('Page.navigate', { url: 'http://127.0.0.1:' + PORT + '/index.html' }); await sleep(3200);
   const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails)); return r.result.value; };
 
   await ev("(function(){try{App.finishSetup()}catch(e){}return 1})()"); await sleep(600);
-  await ev("(function(){document.documentElement.setAttribute('data-theme','night');document.documentElement.setAttribute('data-skin','ramadan')})()");
-  await ev("(function(){try{App.go('home')}catch(e){}return 1})()"); await sleep(900);
-  await ev("(function(){document.documentElement.setAttribute('data-theme','night');document.documentElement.setAttribute('data-skin','ramadan')})()"); await sleep(300);
+  const RAMADAN = new Date(2027, 1, 20, 12, 0, 0).getTime();   /* 13 رمضان 1448 */
+  await ev(`window.__OFF = ${RAMADAN} - window.__R0`);
+  await ev("(function(){try{App.setTheme('auto')}catch(e){};try{App.go('home')}catch(e){}return 1})()"); await sleep(900);
+  await ev("(function(){try{App.remClose()}catch(e){};var r=document.querySelector('.rem');if(r)r.classList.remove('on');return 1})()"); await sleep(300);
 
   const READ = `(function(){
     function txt(sel){var e=document.querySelector(sel);return e?e.innerText.replace(/\s+/g,' ').trim():'';}

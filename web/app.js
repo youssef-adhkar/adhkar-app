@@ -449,6 +449,9 @@
   function applyTheme() {
     var t = resolveTheme();
     document.documentElement.setAttribute('data-theme', t);
+    var sk = seasonNow();
+    if (sk) document.documentElement.setAttribute('data-skin', sk);
+    else document.documentElement.removeAttribute('data-skin');
     var ic = $('#themeIcon');
     if (ic) {
       ic.innerHTML = t === 'day'
@@ -2104,13 +2107,33 @@
   }
 
   function hijriParts() {
-    var s2 = hijri();
+    /* hijri() بترجّع أرقام عربية، و\d في جافاسكريبت مابيمسكهاش. من غير التحويل ده
+       الشهر كان بيرجع فاضي، والكشف عن رمضان ما كانش بيشتغل أصلًا. */
+    var s2 = hijri().replace(/[٠-٩]/g, function (d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); });
     var m = /(\d+)\s+(\S+)\s+(\d+)/.exec(s2);
     if (!m) return { day: 1, month: '', year: 0 };
     return { day: parseInt(m[1], 10), month: m[2], year: parseInt(m[3], 10) };
   }
   /* ===== بطاقة الموسم على الرئيسية: الجمعة ورمضان ===== */
   function seasonSkin() { try { return document.documentElement.getAttribute('data-skin') || ''; } catch (e) { return ''; } }
+  function seasonPref() { return load('seasonPref', 'auto'); }
+  function setSeasonPref(v) { store('seasonPref', v); applyTheme(); render(); }
+  /* الموسم بيتقرر من تاريخ الجهاز ومن نفس التاريخ الهجري اللي في الهيدر (hijriParts بيقرا من hijri)،
+     مش من حساب تاني. تلقائي = الجمعة لحد المغرب، ورمضان طول الشهر (وأول شوّال بيرجّعه لوحده). */
+  function seasonNow() {
+    var p = seasonPref();
+    if (p === 'off') return '';
+    if (p === 'friday' || p === 'ramadan') return p;          /* تقفيل يدوي للمعاينة */
+    var hp = {};
+    try { hp = hijriParts(); } catch (e) {}
+    if (hp && hp.month === 'رمضان') return 'ramadan';
+    if (new Date().getDay() === 5) {
+      var mg = 0;
+      try { mg = times(0).maghrib || 0; } catch (e) {}
+      if (!mg || Date.now() < mg) return 'friday';             /* بعد المغرب الجمعة خلصت */
+    }
+    return '';
+  }
   function seasonTog(kind, k) {
     if (kind === 'f') { var st = fridayState(); st[k] = !st[k]; store('friday_' + dayKey(), JSON.stringify(st)); }
     else { store(k + '_' + dayKey(), load(k + '_' + dayKey(), '') === '1' ? '0' : '1'); }
@@ -2451,8 +2474,17 @@
       '<button class="' + (tp === 'night' ? 'on' : '') + '" onclick="App.setTheme(\'night\')">ليل</button>' +
       '<button class="' + (tp === 'amoled' ? 'on' : '') + '" onclick="App.setTheme(\'amoled\')">أسود</button>' +
       '<span class="ind"></span></div>';
+    var sp = seasonPref();
+    var segS = '<div class="seg" style="margin:0 0 4px">' +
+      '<button class="' + (sp === 'auto' ? 'on' : '') + '" onclick="App.setSeasonPref(\'auto\')">تلقائي</button>' +
+      '<button class="' + (sp === 'friday' ? 'on' : '') + '" onclick="App.setSeasonPref(\'friday\')">الجمعة</button>' +
+      '<button class="' + (sp === 'ramadan' ? 'on' : '') + '" onclick="App.setSeasonPref(\'ramadan\')">رمضان</button>' +
+      '<button class="' + (sp === 'off' ? 'on' : '') + '" onclick="App.setSeasonPref(\'off\')">مقفول</button>' +
+      '<span class="ind"></span></div>';
 
     var h = '<div class="card"><div class="card-head"><h2>المظهر</h2></div>' + seg +
+      '<div class="muted" style="margin:12px 4px 6px">الموسم</div>' + segS +
+      '<div class="muted" style="margin:0 4px 2px">تلقائي: الجمعة يوم الجمعة لحد المغرب، ورمضان طول الشهر. تقدر تختار موسم بالاسم تشوفه في أي يوم.</div>' +
       '<div class="set-row" style="margin-top:12px"><div><div class="t">تباين عالٍ</div><div class="d">نصوص أوضح وحدود أقوى</div></div>' +
       '<button class="sw' + (hc ? ' on' : '') + '" onclick="App.toggleHC()"></button></div>' +
       '<div class="muted" style="margin-top:10px">يبدّل الوضع التلقائي بين النهار والليل بحسب الصلاة: نهاري من قبل الفجر بنصف ساعة حتى المغرب، وليلي بعد ذلك.</div></div>';
@@ -8229,7 +8261,7 @@
     openSurah: openSurah, openPage: openPage, jumpPage: jumpPage, amin: amin,
     sunTab: setSunTab, sunCat: setSunCat, moreHadith: moreHadith, search: search,
     moreWird: moreWird, setWird: setWird, setMem: setMem, qsearch: qsearch, toggleTafsir: toggleTafsir,
-    setTheme: setTheme, seasonTog: seasonTog, themeNow: resolveTheme, openHadithFull: openHadithFull, closeHadithFull: closeHadithFull, testNotify: testNotify, openNotifySettings: openNotifySettings, openBattery: openBattery,
+    setTheme: setTheme, setSeasonPref: setSeasonPref, seasonTog: seasonTog, themeNow: resolveTheme, openHadithFull: openHadithFull, closeHadithFull: closeHadithFull, testNotify: testNotify, openNotifySettings: openNotifySettings, openBattery: openBattery,
     openLoc: openLoc, closeLoc: closeLoc, setCity: setCity, useDevice: useDevice, locFilter: locFilter,
     back: back, openAt: openAt, moreQ: moreQ, shareAyah: shareAyah, shareAyahImage: shareAyahImage, previewAyahImage: previewAyahImage, saveNote: saveNote,
     testMode: testMode, sahabi: sahabi, toggleHC: toggleHC, backupFile: backupFile, restoreFile: restoreFile, restoreFromText: restoreFromText,
@@ -8485,7 +8517,12 @@
       var q = (location.search || '').replace('?', '').split('&'), qo = {};
       for (var i = 0; i < q.length; i++) { var kv = q[i].split('='); if (kv[0]) { var vv = kv.slice(1).join('='); try { vv = decodeURIComponent(vv.replace(/\+/g, ' ')); } catch (e) {} qo[kv[0]] = vv; } }
       try { window.addEventListener('pagehide', mirrorAll); window.addEventListener('beforeunload', mirrorAll); document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') mirrorAll(); }); } catch (e) {}
-      setInterval(function () { try { var tt = resolveTheme(); if (document.documentElement.getAttribute('data-theme') !== tt) applyTheme(); } catch (e) {} }, 300000);
+      setInterval(function () {
+        try {
+          var tt = resolveTheme(), sk = seasonNow(), de = document.documentElement;
+          if (de.getAttribute('data-theme') !== tt || (de.getAttribute('data-skin') || '') !== sk) applyTheme();
+        } catch (e) {}
+      }, 60000);
       lzIdle(function () { try { pushRotaPool(); autoBackupNow(false); pushWidgetData(); pushFastPlan(); adaptReminders(); syncFocus(); var nn = native(); if (nn && nn.logOpen) nn.logOpen(); if (nn && nn.setSecOpts) nn.setSecOpts(load('notifyOpen', '0') === '1', load('intruder', '0') === '1'); } catch (e) {} });
       try { if (lockOn()) showLock(); } catch (e) {}
       try { App.initV13(); } catch (e) {}
