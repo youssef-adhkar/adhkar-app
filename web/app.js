@@ -2161,7 +2161,7 @@
     el.innerHTML = '<div class="ms-panel"><div class="ms-head"><h2>أذكار وأسنّة الشهور</h2>' +
       '<button class="cbtn" onclick="App.closeMonth()">إغلاق</button></div>' +
       '<div class="ms-body">' + rows + '</div>' +
-      '<div class="ms-foot">كل بند منقول من حديث جوه التطبيق، بدرجته ومصدره. اللي درجته ضعيف ما بيتعرضش.</div></div>';
+      '<div class="ms-foot">الشهور اللي مكتوب جنبها «لا يوجد» معناها إن مفيش بند فيها عدّى الفلتر.</div></div>';
   }
   function seasonCard() {
     var sk = seasonSkin();
