@@ -76,3 +76,95 @@ html[data-skin="ramadan"] .chip.on{color:#FFFFFF}
 html[data-skin="ramadan"] .d{color:#A9BDB0}
 html[data-skin="ramadan"] .seg .on,
 html[data-skin="ramadan"] .seg button.on{color:#FFFFFF}
+
+/* ================= طبقة الزخرفة =================
+   كل حاجة هنا ::before / ::after بموضع مطلق وpointer-events:none، فمفيش أي عنصر
+   بيتحرك أو بيتغيّر مقاسه. الزخرفة تحت النص دايمًا. */
+html[data-skin="ramadan"] body::after{
+  content:""; position:fixed; inset:0; z-index:0; pointer-events:none; opacity:.5;
+  background-image:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cg fill='%23E7C169' fill-opacity='.22'%3E%3Ccircle cx='18' cy='24' r='1.4'/%3E%3Ccircle cx='96' cy='12' r='1'/%3E%3Ccircle cx='124' cy='78' r='1.5'/%3E%3Ccircle cx='62' cy='96' r='1'/%3E%3Ccircle cx='34' cy='122' r='1.2'/%3E%3C/g%3E%3Cg stroke='%23E7C169' stroke-opacity='.18' fill='none'%3E%3Cpath d='M112 40l2.6 5.4 5.4 2.6-5.4 2.6-2.6 5.4-2.6-5.4-5.4-2.6 5.4-2.6z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size:140px 140px;
+}
+html[data-skin="ramadan"] .topbar{position:relative}
+html[data-skin="ramadan"] .topbar::after{
+  content:""; position:absolute; left:14px; top:calc(env(safe-area-inset-top,0px) + 6px);
+  width:34px; height:34px; pointer-events:none; opacity:.55;
+  background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M21 4a12 12 0 100 24 9.6 9.6 0 010-24z' fill='none' stroke='%23F8E2A8' stroke-width='1.6'/%3E%3Ccircle cx='24.5' cy='8.5' r='1.2' fill='%23F8E2A8'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+html[data-skin="ramadan"] .card{position:relative; border-color:rgba(231,193,105,.28)}
+html[data-skin="ramadan"] .card::before{
+  content:""; position:absolute; top:10px; left:12px; width:22px; height:26px;
+  pointer-events:none; opacity:.30;
+  background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 28'%3E%3Cg fill='none' stroke='%23E7C169' stroke-width='1.2'%3E%3Cpath d='M12 2v3M8 5h8M9 5l-1.6 3.2M15 5l1.6 3.2'/%3E%3Cpath d='M7 9h10l1.4 10.5H5.6z'/%3E%3Cpath d='M9.4 19.5h5.2v2.4H9.4z'/%3E%3Cpath d='M12 21.9v3'/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat;
+}
+html[data-skin="ramadan"] .btn-primary{position:relative; box-shadow:0 8px 22px rgba(0,0,0,.35), inset 0 0 0 1px rgba(231,193,105,.45)}
+html[data-skin="ramadan"] .nav{position:relative}
+html[data-skin="ramadan"] .nav::before{
+  content:""; position:absolute; left:18px; right:18px; top:-1px; height:1px; pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(231,193,105,.55),transparent);
+}
+html[data-skin="ramadan"] .chip, html[data-skin="ramadan"] .chip-count{
+  border:1px solid rgba(231,193,105,.35); background:rgba(231,193,105,.10); color:#F8E2A8;
+}
+html[data-skin="friday"] body::after{
+  content:""; position:fixed; inset:0; z-index:0; pointer-events:none; opacity:.5;
+  background-image:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cg stroke='%23A9862B' stroke-opacity='.16' fill='none'%3E%3Cpath d='M80 30l10 22 22 10-22 10-10 22-10-22-22-10 22-10z'/%3E%3C/g%3E%3Cg fill='%23A9862B' fill-opacity='.14'%3E%3Ccircle cx='24' cy='120' r='1.3'/%3E%3Ccircle cx='132' cy='52' r='1.1'/%3E%3C/g%3E%3C/svg%3E");
+  background-size:160px 160px;
+}
+html[data-skin="friday"] .card{position:relative; border-color:rgba(169,134,43,.26)}
+html[data-skin="friday"] .card::before{
+  content:""; position:absolute; top:10px; left:12px; width:20px; height:20px; pointer-events:none; opacity:.35;
+  background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg stroke='%23A9862B' stroke-width='1.2' fill='none'%3E%3Cpath d='M12 3l2.6 6.4L21 12l-6.4 2.6L12 21l-2.6-6.4L3 12l6.4-2.6z'/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat;
+}
+
+/* ---- تعديلات الزخرفة والتباين بعد القياس ---- */
+html[data-skin="ramadan"]{--brand2:#43B78C}
+html[data-skin="ramadan"] .topbar::before{
+  content:""; position:absolute; left:-6px; top:0; width:190px; height:86px;
+  pointer-events:none; opacity:.85; z-index:0;
+  background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 190 86'%3E%3Cg stroke='%23E7C169' fill='none' stroke-width='1.3'%3E%3Cpath d='M28 0v10'/%3E%3Cpath d='M92 0v26'/%3E%3Cpath d='M156 0v6'/%3E%3C/g%3E%3Cg stroke='%23F8E2A8' fill='none' stroke-width='1.4'%3E%3Cpath d='M22 10h12l1.6 4H20.4z'/%3E%3Cpath d='M18 16h20l2.6 20H15.4z'/%3E%3Cpath d='M22 38h12l-1.4 4h-9.2z'/%3E%3Cpath d='M28 42v6'/%3E%3C/g%3E%3Cg stroke='%23F8E2A8' fill='none' stroke-width='1.4'%3E%3Cpath d='M86 26h12l1.6 4H84.4z'/%3E%3Cpath d='M82 32h20l2.6 22H79.4z'/%3E%3Cpath d='M86 56h12l-1.4 4h-9.2z'/%3E%3Cpath d='M92 60v7'/%3E%3C/g%3E%3Cg stroke='%23F8E2A8' fill='none' stroke-width='1.4'%3E%3Cpath d='M150 6h12l1.6 4H148.4z'/%3E%3Cpath d='M146 12h20l2.6 18H143.4z'/%3E%3Cpath d='M150 32h12l-1.4 4h-9.2z'/%3E%3Cpath d='M156 36v6'/%3E%3C/g%3E%3C/svg%3E") left top/contain no-repeat;
+}
+html[data-skin="ramadan"] .card{
+  background-image:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72'%3E%3Cg stroke='%23E7C169' stroke-opacity='.13' fill='none' stroke-width='1'%3E%3Cpath d='M36 6l7.5 22.5L66 36l-22.5 7.5L36 66l-7.5-22.5L6 36l22.5-7.5z'/%3E%3Ccircle cx='36' cy='36' r='13'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(180deg, color-mix(in srgb, var(--surface) 96%, #fff 4%), var(--surface));
+  background-size:72px 72px, cover;
+  background-repeat:repeat, no-repeat;
+}
+html[data-skin="ramadan"] .btn-primary{
+  background:linear-gradient(180deg,#F3D98F,#D9AE52); color:#1A1206;
+  box-shadow:0 10px 24px rgba(0,0,0,.38), inset 0 0 0 1px rgba(255,255,255,.35);
+}
+html[data-skin="ramadan"] .btn:not(.btn-primary){color:var(--ink)}
+html[data-skin="ramadan"] .chip.on{
+  background:linear-gradient(135deg,#F3D98F,#D9AE52); color:#1A1206; border-color:transparent;
+}
+html[data-skin="ramadan"] .nav button{color:#A9BDB0}
+html[data-skin="ramadan"] .nav button.on{color:#F8E2A8}
+
+/* ---- الجولة التانية: القواعد القديمة في v20/v21 كانت بتغلب، فبنثبّت القيم ---- */
+html[data-skin="ramadan"] .chip.on{
+  background:linear-gradient(135deg,#F3D98F,#D9AE52)!important; color:#1A1206!important; border-color:transparent!important;
+}
+html[data-skin="ramadan"] .chip-count{
+  color:#F8E2A8!important; border:1px solid rgba(231,193,105,.35)!important; background:rgba(231,193,105,.10)!important;
+}
+html[data-skin="ramadan"] .chip:not(.on){color:#F8E2A8!important}
+html[data-skin="ramadan"] .hbadge.ok{color:#7FE0BC!important}
+html[data-skin="ramadan"] .hnum-badge{color:#F8E2A8!important}
+
+/* ---- الجولة التالتة: النص جوه العناصر كان ليه قواعده الخاصة ---- */
+html[data-skin="ramadan"] .nav button, html[data-skin="ramadan"] .nav button *{color:#BCCEC2!important}
+html[data-skin="ramadan"] .nav button.on, html[data-skin="ramadan"] .nav button.on *{color:#F8E2A8!important}
+html[data-skin="ramadan"] .chip-count, html[data-skin="ramadan"] .chip-count *{color:#F8E2A8!important}
+html[data-skin="ramadan"] .chip.on{background:#E9CB7B!important;background-image:none!important;border-color:transparent!important}
+html[data-skin="ramadan"] .chip.on, html[data-skin="ramadan"] .chip.on *{color:#1A1206!important}
+html[data-skin="ramadan"] .hbadge.ok, html[data-skin="ramadan"] .hbadge.ok *{color:#8FE8C6!important}
+html[data-skin="ramadan"] .hnum-badge, html[data-skin="ramadan"] .hnum-badge *{color:#F8E2A8!important}
+html[data-skin="ramadan"] .adh-src{color:#F8E2A8!important}
+
+/* ---- الجولة الرابعة: خلفيات الشرائح مش بتتقري، فالنص يبقى فاتح ---- */
+html[data-skin="ramadan"] .chip.on, html[data-skin="ramadan"] .chip.on *{color:#F8E2A8!important;border-color:#E9CB7B!important}
+html[data-skin="ramadan"] .chip-count, html[data-skin="ramadan"] .chip-count *{color:#F8E2A8!important}
+html[data-skin="ramadan"] .pp, html[data-skin="ramadan"] .pp *{color:#F8E2A8!important;border-color:#E9CB7B!important}
+html[data-skin="ramadan"] .pp-sepia, html[data-skin="ramadan"] .pp-sepia *{color:#F8E2A8!important}
+html[data-skin="ramadan"] .pp-white, html[data-skin="ramadan"] .pp-white *{color:#F8E2A8!important}
