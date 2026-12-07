@@ -156,3 +156,13 @@ Read: `updInfo` 11794, `App.updatePayload` 11926, `App.updateProgress` 11945, `A
 
 Batch of three: encyclopedia download progress (20.39), export stop on missing audio (F6), export stop on missing ayah font (F7), plus 20.38's save/open button. sha256 ab8a207edd822560f14399e3126c826847860205c7800842a39aaa5ae04bd228, feed fetched and APK re-downloaded and hashed after upload. Manifest decoded from the built APK to confirm versionCode 82 and versionName 20.41 before publishing.
 Release tooling: `/tmp/rel.py` now computes the sha256 from the APK file (VER, CODE, APK, NOTES env vars). The hardcoded-sha template produced a wrong feed twice today; the feed was corrected both times before any report.
+
+### Prayer times and notifications: page side read, no defect found yet
+Read: `adhanKey` 3165, `renderAdhanScreen` 3169, `adhanStop` 3194, `adhanPost` 3200, `testAdhan` 3206, `PERM_ROWS` and `permState` 3211-3225, `renderSetup` 3226.
+- Every native call in this area has a visible fallback: `adhanStop` closes the native screen or removes the overlay, `adhanPost` opens the native post-prayer screen or falls back to the overlay, `testAdhan` toasts when the native test ran and renders the screen when it did not. No silent dead control.
+- Permission state comes from `permStatus()`; a parse failure returns `{}`, which shows every row as not granted. That errs toward asking him again rather than hiding a missing permission, so it is visible, not silent.
+- Exact-alarm capability is checked in `Bridge.smali` (`canScheduleExactAlarms` at 7126) and surfaced as the "التنبيهات الدقيقة" row with its own explanation and allow button.
+- What this read cannot settle: whether an alarm that fails to be set is reported anywhere, because the scheduling is native. That needs the native side read (`Scheduler.smali`, `NotifyReceiver.smali`, `V11.smali`), which is the next step here rather than a page-side fix.
+
+### Regression check on the shipped 20.41 assets
+Auto-measure harness against /tmp/mwp after the 20.39/20.40 patches: ch-01 403 ms, 7,563,227 chars, 2,245 entries (expected 2,245); codec vp09.00.41.08, 720x1280@30, 90 frames pushed, flush resolved in 1,418 ms. No regression from the export guards or the progress line.
