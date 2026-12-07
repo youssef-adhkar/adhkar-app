@@ -3,6 +3,18 @@
    المتون الكلاسيكية السبعة المضافة (البخاري، مسلم، زاد المستقنع، بلوغ المرام، أخصر المختصرات،
    الدلائل والإشارات، والأربعون النووية) اتأكد كل واحد منها بصفحة الكتاب على islamhouse. */
 window.BOOKS = [
+  { id:'2832683', t:'عمدة الأحكام من كلام خير الأنام', a:'عبد الغني المقدسي', c:'الحديث وشروحه', s:3176305,
+    u:'https://d1.islamhouse.com/data/ar/ih_books/single-03/ar-umdat-alahkam.pdf' },
+  { id:'2826710', t:'المحرر في أحاديث الأحكام', a:'محمد بن عبد الهادي المقدسي', c:'الحديث وشروحه', s:5126926,
+    u:'https://d1.islamhouse.com/data/ar/ih_books/single_010/ar-2826710-alqasim-bedun-hawashy.pdf' },
+  { id:'140678', t:'سنن أبي داود', a:'أبو داود السجستاني', c:'الحديث وشروحه', s:25352592,
+    u:'https://d1.islamhouse.com/data/ar/ih_books/single_01/ar_Sunan_Abi_Dawud.pdf' },
+  { id:'140682', t:'سنن الترمذي', a:'محمد بن عيسى الترمذي', c:'الحديث وشروحه', s:26419330,
+    u:'https://d1.islamhouse.com/data/ar/ih_books/single_01/ar_Sunan_Altirmidhi.pdf' },
+  { id:'2827179', t:'سنن النسائي', a:'أحمد بن شعيب النسائي', c:'الحديث وشروحه', s:25908863,
+    u:'https://d1.islamhouse.com/data/ar/ih_books/single_01/ar_Sunan_Alnasaai.pdf' },
+  { id:'140683', t:'سنن ابن ماجه', a:'محمد بن يزيد ابن ماجه', c:'الحديث وشروحه', s:18577707,
+    u:'https://d1.islamhouse.com/data/ar/ih_books/single_01/ar_Sunan_Ibn_Majah.pdf' },
   { id:'72992', t:'صحيح البخاري', a:'محمد بن إسماعيل البخاري', c:'الحديث وشروحه', s:39049497,
     u:'https://d1.islamhouse.com/data/ar/ih_books/single_01/ar_Sahih_AlBukhari.pdf' },
   { id:'140676', t:'صحيح مسلم', a:'مسلم بن الحجاج القشيري النيسابوري', c:'الحديث وشروحه', s:48611486,

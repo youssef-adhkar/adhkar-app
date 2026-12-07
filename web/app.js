@@ -6061,7 +6061,7 @@
   V15API.sharhOpen = sharhOpen; V15API.sharhGo = sharhGo; V15API.bkSheetClose = bkSheetClose;
   V15API.bookCat = function (c) { BK.cat = c; renderBooks(); };
   /* v16.4: الكتب المصوّرة بتقول الحقيقة قبل التنزيل، والتنزيل بيتحكم فيه */
-  var BKDL = {};
+  var BKDL = {}, BKERR = {};
   function bkBusy(id) { return !!BKDL[id]; }
   function bkSheet(html) {
     var e = document.getElementById('bksheet');
@@ -6108,7 +6108,7 @@
     var b = bookById(id); if (!b) return;
     var n = native();
     if (!n || !n.bookDownload) { toast('التنزيل متاح داخل التطبيق فقط'); return; }
-    BKDL[id] = 1;
+    BKDL[id] = 1; BKERR[id] = 0;
     var el = document.getElementById('bp_' + id); if (el) el.textContent = '…0%';
     var g = document.getElementById('bkgrid'); if (g) g.innerHTML = bkGrid();
     try { n.bookDownload(b.u, id); toast('بدأ تنزيل «' + b.t + '»'); } catch (e) { BKDL[id] = 0; toast('تعذّر بدء التنزيل'); }
@@ -6155,7 +6155,7 @@
     if (st.dl && st.pages) toast('الكتاب جاهز (' + ar(st.pages) + ' صفحة)');
   };
   V15API.bookErr = function (id, why) {
-    BKDL[id] = 0;
+    BKDL[id] = 0; BKERR[id] = 1;
     toast(why === 'dead' ? 'هذا الكتاب غير متاح للتنزيل الآن' : 'فشل التنزيل. حاول مرة أخرى.');
     var g = document.getElementById('bkgrid'); if (g) g.innerHTML = bkGrid();
   };
@@ -6657,8 +6657,8 @@
     var L = bkFiltered(), lim = BK.lim || 24, h = '';
     if (!L.length) return '<div class="bk-empty"><div class="bk-emi">❏</div><b>لا يوجد كتاب بهذا الاسم</b><em>جرّب كلمة أخرى أو اختر «الكل»</em></div>';
     for (var i = 0; i < Math.min(L.length, lim); i++) {
-      var b = L[i], st = bstate(b.id), dl = !!st.dl, busy = bkBusy(b.id), part = st.part || 0;
-      var lbl = dl ? 'فتح الكتاب' : (busy ? '…' : (part > 20000 ? 'استكمال' : 'تحميل'));
+      var b = L[i], st = bstate(b.id), dl = !!st.dl, busy = bkBusy(b.id), part = st.part || 0, err = !!BKERR[b.id];
+      var lbl = dl ? 'فتح الكتاب' : (busy ? '…' : (err ? 'إعادة المحاولة' : (part > 20000 ? 'استكمال' : 'تحميل')));
       h += '<div class="bcard">' +
         '<div class="bc-top"><span class="bc-cat">' + esc(b.c) + '</span><span class="bc-sz">' + bsize(b.s) + ' م.ب</span></div>' +
         '<div class="bc-t">' + esc(b.t) + '</div>' +
@@ -6667,6 +6667,7 @@
         '<button class="bc-btn' + (dl ? ' on' : '') + '" id="bc_' + b.id + '" onclick="App.bookAct(\'' + b.id + '\')">' +
         (dl ? 'فتح الكتاب' : '<i id="bp_' + b.id + '">' + lbl + '</i>') + '</button>' +
         (busy ? '<button class="bc-x" onclick="App.bookCancel(\'' + b.id + '\')">إلغاء التنزيل</button>' : '') +
+        (err && !busy && !dl ? '<div class="bc-err">تعذّر تنزيل الكتاب. جرّب تاني بالضغط على الزر.</div>' : '') +
         '</div>';
     }
     if (L.length > lim) h += '<button class="bk-more" onclick="App.bookMore()">عرض المزيد · باقي ' + ar(L.length - lim) + ' كتاب</button>';

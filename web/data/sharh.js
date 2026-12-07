@@ -57,5 +57,51 @@ window.SHARH = [
   { k: 'الدلائل والإشارات على أخصر المختصرات', items: [
     { sh: 'أنس بن عادل اليتامى', t: 'الدلائل والإشارات على أخصر المختصرات', kind: 'كتاب', site: 'islamhouse.com',
       u: 'https://d1.islamhouse.com/data/ar/ih_books/single_010/ar-dla2l.pdf' }
+  ] },
+  { k: 'عمدة الأحكام', items: [
+    { sh: 'ابن باز', t: 'عمدة الأحكام (سلسلة دروس)', kind: 'صوت', site: 'binbaz.org.sa',
+      u: 'https://binbaz.org.sa/audios/series/125/%D8%B9%D9%85%D8%AF%D8%A9-%D8%A7%D9%84%D8%A7%D8%AD%D9%83%D8%A7%D9%85' },
+    { sh: 'ابن باز', t: 'الإفهام في شرح عمدة الأحكام', kind: 'كتاب', site: 'binbaz.org.sa',
+      u: 'https://binbaz.org.sa/books/159/%D8%A7%D9%84%D8%A7%D9%81%D9%87%D8%A7%D9%85-%D9%81%D9%8A-%D8%B4%D8%B1%D8%AD-%D8%B9%D9%85%D8%AF%D8%A9-%D8%A7%D9%84%D8%A7%D8%AD%D9%83%D8%A7%D9%85' }
+  ] },
+  { k: 'المحرر في أحاديث الأحكام', items: [
+    { sh: 'عبد المحسن العباد', t: 'شرح المحرر في الحديث', kind: 'كتاب', site: 'shamela.ws',
+      u: 'https://shamela.ws/book/37529' }
+  ] },
+  { k: 'العقيدة الواسطية', items: [
+    { sh: 'ابن باز', t: 'شرح العقيدة الواسطية', kind: 'صوت', site: 'binbaz.org.sa',
+      u: 'https://binbaz.org.sa/audios/series/95/%D8%B4%D8%B1%D8%AD-%D8%A7%D9%84%D8%B9%D9%82%D9%8A%D8%AF%D8%A9-%D8%A7%D9%84%D9%88%D8%A7%D8%B3%D8%B7%D9%8A%D8%A9' }
+  ] },
+  { k: 'العقيدة الطحاوية', items: [
+    { sh: 'ابن باز', t: 'شرح العقيدة الطحاوية', kind: 'صوت', site: 'binbaz.org.sa',
+      u: 'https://binbaz.org.sa/audios/series/51/%D8%B4%D8%B1%D8%AD-%D8%A7%D9%84%D8%B9%D9%82%D9%8A%D8%AF%D8%A9-%D8%A7%D9%84%D8%B7%D8%AD%D8%A7%D9%88%D9%8A%D8%A9' }
+  ] },
+  { k: 'شرح العقيدة الطحاوية', items: [
+    { sh: 'ابن باز', t: 'شرح العقيدة الطحاوية', kind: 'صوت', site: 'binbaz.org.sa',
+      u: 'https://binbaz.org.sa/audios/series/51/%D8%B4%D8%B1%D8%AD-%D8%A7%D9%84%D8%B9%D9%82%D9%8A%D8%AF%D8%A9-%D8%A7%D9%84%D8%B7%D8%AD%D8%A7%D9%88%D9%8A%D8%A9' }
+  ] },
+  { k: 'الأصول الثلاثة', items: [
+    { sh: 'ابن باز', t: 'شرح الأصول الثلاثة (الشرح الأول)', kind: 'صوت', site: 'binbaz.org.sa',
+      u: 'https://binbaz.org.sa/audios/series/98/%D8%B4%D8%B1%D8%AD-%D8%A7%D9%84%D8%A7%D8%B5%D9%88%D9%84-%D8%A7%D9%84%D8%AB%D9%84%D8%A7%D8%AB%D8%A9-%D8%A7%D9%84%D8%B4%D8%B1%D8%AD-%D8%A7%D9%84%D8%A7%D9%88%D9%84' }
+  ] },
+  { k: 'شرح الأصول الثلاثة', items: [
+    { sh: 'ابن باز', t: 'شرح الأصول الثلاثة (الشرح الأول)', kind: 'صوت', site: 'binbaz.org.sa',
+      u: 'https://binbaz.org.sa/audios/series/98/%D8%B4%D8%B1%D8%AD-%D8%A7%D9%84%D8%A7%D8%B5%D9%88%D9%84-%D8%A7%D9%84%D8%AB%D9%84%D8%A7%D8%AB%D8%A9-%D8%A7%D9%84%D8%B4%D8%B1%D8%AD-%D8%A7%D9%84%D8%A7%D9%88%D9%84' }
+  ] },
+  { k: 'سنن أبي داود', items: [
+    { sh: 'العظيم آبادي', t: 'عون المعبود وحاشية ابن القيم', kind: 'كتاب', site: 'shamela.ws',
+      u: 'https://shamela.ws/book/5760' }
+  ] },
+  { k: 'سنن الترمذي', items: [
+    { sh: 'المباركفوري', t: 'تحفة الأحوذي بشرح جامع الترمذي', kind: 'كتاب', site: 'shamela.ws',
+      u: 'https://shamela.ws/book/21662' }
+  ] },
+  { k: 'سنن النسائي', items: [
+    { sh: 'الأثيوبي', t: 'ذخيرة العقبى في شرح المجتبى', kind: 'كتاب', site: 'shamela.ws',
+      u: 'https://shamela.ws/book/12888' }
+  ] },
+  { k: 'سنن ابن ماجه', items: [
+    { sh: 'السندي', t: 'حاشية السندي على سنن ابن ماجه', kind: 'كتاب', site: 'shamela.ws',
+      u: 'https://shamela.ws/book/9810' }
   ] }
 ];

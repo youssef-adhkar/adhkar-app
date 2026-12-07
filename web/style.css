@@ -1866,3 +1866,4 @@ html[data-theme="night"] #viewer .mpage .mtext{background:linear-gradient(180deg
 .sh-s{display:block;margin-top:2px;font-size:.76rem;opacity:.6;direction:ltr;text-align:right}
 .bs-t{font-weight:700;font-size:1.02rem;margin-bottom:6px}
 .bs-d{font-size:.86rem;opacity:.75;margin-bottom:8px;line-height:1.6}
+.bc-err{margin:6px 0 0;color:#f0a8a8;font-size:.72rem;line-height:1.35}
