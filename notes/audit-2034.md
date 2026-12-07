@@ -192,3 +192,11 @@ Read: every `setExactAndAllowWhileIdle` site in the native code (`Scheduler.smal
 Fix shipped in the page (no native risk): the home screen now shows a line and a button when `permStatus().exact === false` - "التنبيهات الدقيقة مش مفعّلة، فالأذان ممكن يتأخر عن وقته لأن النظام بيأجّله" - and the button calls the existing `askPerm('exact')`, which opens the exact-alarm permission.
 Harness (`/tmp/cdp/exact43.js`): with `exact:false` the line and the button are present on the home screen; with `exact:true` both are gone; no JS errors.
 Still open on the native side (not fixed): the missing fallback in `NotifyReceiver.smali:127`, and recording in `dlStatus`/diagnostics that a fallback to an inexact alarm actually happened, so the app can say which prayer was scheduled inexactly instead of only that the permission is off.
+
+## F9 (medium) - the space check measured the wrong thing (fixed, batched)
+
+The encyclopedia's pre-download check asked `navigator.storage.estimate()` whether there was room for 41 MB. In a WebView that reports the page's origin quota, not the device's free space: the harness shows a quota of 10 GB regardless of the disk. So the check could pass on a nearly full phone and the download would fail later with a generic message. The audio downloads had no device-space check at all, only the app's own 260 MB cap.
+
+Fix: new bridge method `freeSpace()` (StatFs on the app's own files directory, `getAvailableBytes`, returns "" on any exception), a page helper `devFree()` that returns -1 when it cannot tell, and `mwbStart` uses it before falling back to the old estimate path. The diagnostics card now prints `device free MB` on every run, so his next screenshot carries the real number.
+Harness (`/tmp/cdp/space43.js`, native stubbed): with 5 MB free the card says "محتاج ٤٩.٨ ميجا مساحة فاضية، والمتاح ٥ ميجا" and starts nothing; with 500 MB free the download starts (ch-01, ch-02, ch-03 in the log). No JS errors.
+Unproven on device: the StatFs call itself, which cannot run here; if it throws, the page falls back to exactly the behaviour he has now.

@@ -2835,6 +2835,7 @@
     diagLine('dlHas(ch-01)', JSON.stringify(has));
     try { diagLine('dlStatus', String(n.dlStatus ? n.dlStatus() : 'no method')); } catch (e) { diagLine('dlStatus', 'ERR ' + e); }
     diagLine('parts', MWB.PARTS.length + ' total=' + MWB.total);
+    try { var _df = devFree(); diagLine('device free MB', _df >= 0 ? String(Math.round(_df / 1048576)) : 'unknown'); } catch (e) {}
     if (navigator.storage && navigator.storage.estimate) {
       navigator.storage.estimate().then(function (est) {
         diagLine('space MB', 'quota=' + Math.round((est.quota || 0) / 1048576) + ' usage=' + Math.round((est.usage || 0) / 1048576));
@@ -9166,6 +9167,16 @@
     MWB.state = 'failed'; MWB.err = msg;
     return Promise.resolve().then(function () { mwbPatchCard(); var g = document.getElementById('mwfull'); if (g) g.innerHTML = mwbResults(); });
   }
+  /* v20.43: navigator.storage.estimate() بيرجّع حصة الصفحة مش مساحة الجهاز، فكان
+     ممكن يقول «فيه مساحة» والجهاز مليان والتحميل يفشل بعد شوية. بنسأل الطبقة
+     الأصلية عن المساحة الحقيقية على قرص التطبيق. */
+  function devFree() {
+    var n = native();
+    if (n && n.freeSpace) {
+      try { var v = parseInt(String(n.freeSpace()), 10); if (v > 0) return v; } catch (e) {}
+    }
+    return -1;
+  }
   function mwbStart() {
     if (MWB.state === 'downloading') return;
     var need = MWB.total + 8 * 1048576;
@@ -9177,6 +9188,17 @@
       /* v20.34: مفيش مسح. اللي نزل قبل كده بيفضل، والتحميل بيكمّل الناقص بس. */
       mwbClearTmp().then(function () { return mwbRun(0); }).catch(function (e) { mwbFail(String(e && e.message || e)); });
     };
+    var df0 = devFree();
+    if (df0 >= 0) {
+      if (df0 < need) {
+        MWB.state = 'nospace';
+        MWB.spaceMsg = 'محتاج ' + mwbMB(need) + ' مساحة فاضية، والمتاح ' + mwbMB(df0) + '.';
+        mwbPatchCard();
+        return;
+      }
+      go();
+      return;
+    }
     try {
       if (navigator.storage && navigator.storage.estimate) {
         navigator.storage.estimate().then(function (est) {
@@ -10846,10 +10868,12 @@ var VPR = {
     } catch (e) { try { actx.close(); } catch (x) {} toast('ما قدرتش أجهّز الصفحات للتسجيل'); return; }
     /* v20.42: لو المدة مش معروفة، التسجيل ما يقفش أبدًا. بنقف قبل ما نبدأ ونقول السبب. */
     if (!(tot > 0)) { try { actx.close(); } catch (x) {} toast('مدة المقطع مش معروفة، فمفيش تسجيل. جرّب تجهّز الآيات تاني.'); return; }
-    var chunks = [], idx = 0, start = 0, finishing = 0;
+    var chunks = [], idx = 0, start = 0, finishing = 0, aborted = 0;
     VP.busy = true; VP_REC.on = 1; VP_REC.el = el; VP_REC.rec = rec;
     var lab = document.getElementById('vpBt');
-    function fail(msg) { VP.busy = false; vpRecStop(msg || 'التسجيل وقف. مفيش فيديو اتبعت.'); }
+    /* v20.43: لو التسجيل وقف بخطأ، ما ينفعش نحفظ النص اللي اتسجل ونقول له «اتحفظ».
+       كنا بنعمل كده: الرسالة تقول وقف، وبعدها يظهر ملف ناقص. */
+    function fail(msg) { VP.busy = false; aborted = 1; vpRecStop(msg || 'التسجيل وقف. مفيش فيديو اتبعت.'); }
     function playSeg(i) {
       if (!VP_REC.on) return;
       if (i >= d.segs.length) { finish(); return; }
@@ -10884,6 +10908,7 @@ var VPR = {
     rec.onstop = function () {
       try { if (actx) actx.close(); } catch (e) {}
       VP.busy = false;
+      if (aborted) return;
       var blob = new Blob(chunks, { type: mime.split(';')[0] });
       if (!blob.size) { toast('التسجيل طلع فاضي، جرّب تاني'); return; }
       var fr = new FileReader();

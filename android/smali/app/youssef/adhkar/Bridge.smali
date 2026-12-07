@@ -5866,6 +5866,44 @@
     return-void
 .end method
 
+.method public freeSpace()Ljava/lang/String;
+    .locals 4
+    .annotation runtime Landroid/webkit/JavascriptInterface;
+    .end annotation
+
+    const-string v0, ""
+
+    :try_start_0
+    iget-object v1, p0, Lapp/youssef/adhkar/Bridge;->act:Landroid/app/Activity;
+
+    if-eqz v1, :try_end_0
+
+    new-instance v2, Landroid/os/StatFs;
+
+    invoke-virtual {v1}, Landroid/app/Activity;->getFilesDir()Ljava/io/File;
+
+    move-result-object v1
+
+    invoke-virtual {v1}, Ljava/io/File;->getAbsolutePath()Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-direct {v2, v1}, Landroid/os/StatFs;-><init>(Ljava/lang/String;)V
+
+    invoke-virtual {v2}, Landroid/os/StatFs;->getAvailableBytes()J
+
+    move-result-wide v2
+
+    invoke-static {v2, v3}, Ljava/lang/String;->valueOf(J)Ljava/lang/String;
+
+    move-result-object v0
+    :try_end_0
+    .catch Ljava/lang/Exception; {:try_start_0 .. :try_end_0} :catch_0
+
+    :catch_0
+    return-object v0
+.end method
+
 .method public keepOn(Z)V
     .locals 3
     .annotation runtime Landroid/webkit/JavascriptInterface;
