@@ -8774,9 +8774,15 @@
         '<div class="mwb-s">فضّي مساحة على الجهاز وبعدين جرّب تاني.</div>' +
         '<button class="btn mwb-btn2" onclick="App.mwbRetry()">أعد المحاولة</button>';
     } else {
-      /* v20.27: التحميل من GitHub بيتمنع من المتصفح نفسه (CORS على روابط الإصدارات)،
-         فزرار التحميل كان هيبقى زرار مش شغال. بنقول الحقيقة بدل ما نحط زرار ميت. */
-      h += '<div class="mwb-s">الـ' + ar(509) + ' المدمجة شغالة من غير نت. تحميل الـ' + ar(MWB.PARTS.length) + ' باب مش متاح في النسخة دي — التحميل محتاج نسخة جديدة.</div>';
+      /* v20.28: التحميل بيمشي بالداونلودر الأصلي، والقراءة بدالة في الطبقة الأصلية.
+         الزرار بيظهر بس لو الدالة دي موجودة، عشان مايبقاش فيه زرار مش شغال. */
+      var _n0 = native();
+      if (_n0 && _n0.dlStart && _n0.mwRead) {
+        h += '<div class="mwb-s">الـ' + ar(509) + ' المدمجة شغالة من غير نت. نزّل الـ' + ar(MWB.PARTS.length) + ' باب مرة واحدة (' + mwbMB(MWB.total) + ') وتفضل على الجهاز.</div>' +
+          '<button class="btn btn-primary mwb-btn" onclick="App.mwbStart()">تحميل الموسوعة</button>';
+      } else {
+        h += '<div class="mwb-s">الـ' + ar(509) + ' المدمجة شغالة من غير نت. تحميل الـ' + ar(MWB.PARTS.length) + ' باب مش متاح في النسخة دي — التحميل محتاج نسخة جديدة.</div>';
+      }
     }
     h += '</div>';
     return h;
@@ -8856,32 +8862,70 @@
     } catch (e) {}
     go();
   }
-  function mwbRun(i) {
-    if (i >= MWB.PARTS.length) return mwbCommit();
+  /* v20.28: القراءة من الطبقة الأصلية — الملف بينزل بالداونلودر الأصلي، والـbridge
+     بيفك الضغط ويرجّع النص، فالصفحة ما بتحتاجش وصول لملفات التطبيق. */
+  function mwbB64(b64) {
+    var bin = atob(b64), n = bin.length, out = new Uint8Array(n), i;
+    for (i = 0; i < n; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function mwbReadBytes(name) {
+    var n = native();
+    if (!n || !n.mwRead) return Promise.reject(new Error('القراءة مش متاحة في النسخة دي'));
+    return new Promise(function (res, rej) {
+      var v;
+      try { v = n.mwRead(name); } catch (e) { rej(e); return; }
+      if (!v) { rej(new Error('الملف مش موجود على الجهاز')); return; }
+      res(typeof v === 'string' ? mwbB64(v) : new Uint8Array(v));
+    });
+  }
+  function mwbDlOne(p) {
+    var n = native();
+    if (!n || !n.dlStart) return Promise.reject(new Error('التحميل يعمل داخل التطبيق'));
+    var have = '';
+    try { have = n.dlHas(p.n) || ''; } catch (e) {}
+    var kick = function () { try { n.dlStart(MWB.base + p.n + '?v=' + MWB.TAG, p.n); } catch (e) {} };
+    if (!have) kick();
+    var t0 = Date.now(), tries = 0;
+    return new Promise(function (res, rej) {
+      var step = function () {
+        var got = '';
+        try { got = n.dlHas(p.n) || ''; } catch (e) {}
+        if (got) { res(1); return; }
+        var el = Date.now() - t0;
+        if (el > 180000) { rej(new Error('التحميل طال')); return; }
+        if (tries < 2 && el > 5000 * (tries + 1)) { tries++; kick(); }
+        setTimeout(step, 400);
+      };
+      step();
+    });
+  }
+  function mwbRun(i, fails) {
+    fails = fails || {};
+    if (i >= MWB.PARTS.length) return mwbCommit(fails);
     var p = MWB.PARTS[i], base = 0, k;
     for (k = 0; k < i; k++) base += MWB.PARTS[k].b;
-    return fetch(MWB.base + p.n + '?v=' + MWB.TAG, { cache: 'no-store' }).then(function (res) {
-      if (!res.ok) throw new Error('السيرفر رجّع ' + res.status);
-      if (!res.body || !res.body.getReader) {
-        return res.blob().then(function (b) { MWB.got = base + b.size; mwbProgressUI(); return b; });
-      }
-      var reader = res.body.getReader(), chunks = [], got = 0;
-      var pump = function () {
-        return reader.read().then(function (r) {
-          if (r.done) return new Blob(chunks);
-          chunks.push(r.value); got += r.value.length;
-          MWB.got = base + got; mwbProgressUI();
-          return pump();
-        });
-      };
-      return pump();
-    }).then(function (blob) {
-      if (blob.size !== p.b) throw new Error('الحجم اللي نزل (' + blob.size + ') مش زي المتوقع (' + p.b + ')');
-      return mwbVerify(blob, p).then(function () { return mwbPut('tmp:' + p.n, blob); });
-    }).then(function () { return mwbRun(i + 1); });
+    /* الباب اللي بيفشل بيتجرّب تاني مرة واحدة، وبعدها بيتسجّل وبنكمّل الباقي */
+    var attempt = function (left) {
+      return mwbDlOne(p).then(function () { return mwbReadBytes(p.n); }).then(function (bytes) {
+        if (!bytes || bytes.length !== p.b) throw new Error('الحجم (' + (bytes ? bytes.length : 0) + ') مش زي المتوقع (' + p.b + ')');
+        return mwbVerify(new Blob([bytes]), p).then(function () { return mwbPut('tmp:' + p.n, new Blob([bytes])); });
+      }).catch(function (e) {
+        if (left > 0) return attempt(left - 1);
+        fails[p.n] = String((e && e.message) || e);
+      });
+    };
+    return attempt(1).then(function () {
+      MWB.got = base + p.b; mwbProgressUI();
+      return mwbRun(i + 1, fails);
+    });
   }
-  function mwbCommit() {
+  function mwbCommit(fails) {
     var jobs = [], i;
+    fails = fails || {};
+    if (Object.keys(fails).length) {
+      return mwbFail('مش قدرت أنزّل ' + ar(Object.keys(fails).length) + ' باب من ' + ar(MWB.PARTS.length) + '. جرّب تاني لما النت يرجع.');
+    }
     for (i = 0; i < MWB.PARTS.length; i++) {
       jobs.push((function (p) {
         return mwbGet('tmp:' + p.n).then(function (b) {
