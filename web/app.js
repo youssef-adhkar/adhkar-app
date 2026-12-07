@@ -250,17 +250,26 @@
     out.names = NAMES;
     return out;
   }
-  function times(off) {
-    var n = native();
-    if (n) { try { return JSON.parse(n.prayerTimes(off || 0)); } catch (e) {} }
-    return computeTimes(off || 0);
+  /* مصدر واحد لمواقيت اليوم: بتتحسب مرة واحدة لكل يوم، والجسر الأصلي هو المدخل لو موجود،
+     والحساب المحلي هو البديل. الشريط والكارت والعدّاد والنسبة كلهم بيقروا من نفس الكائن،
+     فمستحيل يختلفوا مهما كانت طريقة الحساب. */
+  var _DAYT = {};
+  function dayTimes(off) {
+    off = off || 0;
+    var key = dayKey() + '|' + off;
+    if (_DAYT[key]) return _DAYT[key];
+    var v = null, n = native(), i;
+    if (n) { try { v = JSON.parse(n.prayerTimes(off)); } catch (e) { v = null; } }
+    if (!v || typeof v[KEYS[0]] !== 'number' || typeof v[KEYS[2]] !== 'number') v = computeTimes(off);
+    for (i = 0; i < 6; i++) { if (typeof v[KEYS[i]] !== 'number') { v = computeTimes(off); break; } }
+    _DAYT[key] = v;
+    return v;
   }
+  function times(off) { return dayTimes(off); }
   function nextPrayer() {
-    var n = native();
-    if (n) { try { return JSON.parse(n.nextPrayer()); } catch (e) {} }
-    var now = Date.now(), t = times(0);
-    for (var i = 0; i < 6; i++) if (t[KEYS[i]] > now) return { idx: i, ts: t[KEYS[i]], name: NAMES[i] };
-    var t2 = times(1);
+    var now = Date.now(), t = dayTimes(0), i;
+    for (i = 0; i < 6; i++) if (t[KEYS[i]] > now) return { idx: i, ts: t[KEYS[i]], name: NAMES[i] };
+    var t2 = dayTimes(1);
     return { idx: 0, ts: t2.fajr, name: NAMES[0] };
   }
 
