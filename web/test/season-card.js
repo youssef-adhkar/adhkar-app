@@ -39,11 +39,11 @@ function serve() {
 const AR = { '٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9' };
 const toLatin = s => String(s).replace(/[٠-٩]/g, d => AR[d]);
 
-function parseClock(s) {                       /* "٤:٥٥ م" -> minutes since midnight */
-  const m = toLatin(s).match(/(\d{1,2}):(\d{2})\s*([صم])/);
+function parseClock(s) {            /* "٤:٥٥ م" or "ص ١١:٤٦" -> minutes since midnight */
+  const t = toLatin(s), m = t.match(/(\d{1,2}):(\d{2})/);
   if (!m) return null;
   let h = +m[1] % 12;
-  if (m[3] === 'م') h += 12;
+  if (t.indexOf('ص') < 0 && t.indexOf('م') >= 0) h += 12;   /* no ص and a م = afternoon */
   return h * 60 + +m[2];
 }
 function parseCountdown(s) {                   /* "٦ س ٣٥ د ٥١ ث" -> seconds */
@@ -83,18 +83,16 @@ function parseCountdown(s) {                   /* "٦ س ٣٥ د ٥١ ث" -> sec
   await ev("(function(){document.documentElement.setAttribute('data-theme','night');document.documentElement.setAttribute('data-skin','ramadan')})()"); await sleep(300);
 
   const READ = `(function(){
-    var cd = document.querySelector('.sea-cd'); var two = document.querySelector('.sea-two');
-    var strip = document.querySelector('.v20-strip');
+    function txt(sel){var e=document.querySelector(sel);return e?e.innerText.replace(/\s+/g,' ').trim():'';}
     var nav = document.querySelector('.nav');
     return JSON.stringify({
-      cd: cd ? cd.innerText.replace(/\\n/g,' ') : '',
-      two: two ? two.innerText.replace(/\\n/g,' ') : '',
-      strip: strip ? strip.innerText.replace(/\\n/g,' ') : '',
-      now: Date.now(),
+      cd: txt('.sea-cd'), two: txt('.sea-two'), strip: txt('.v20-strip'),
+      hero: txt('.v20-hcd'), htime: txt('.v20-htime'), now: Date.now(),
       navBg: nav ? getComputedStyle(nav).backgroundColor : '',
       navBlur: nav ? (getComputedStyle(nav).backdropFilter || 'none') : 'none'
     });
   })()`;
+  await sleep(1300);                            /* let the render settle, then read one pass */
   const raw = JSON.parse(await ev(READ));
   await sleep(2100);
   const raw2 = JSON.parse(await ev(READ));
@@ -104,7 +102,8 @@ function parseCountdown(s) {                   /* "٦ س ٣٥ د ٥١ ث" -> sec
 
   const iftarMin = parseClock((raw.two.match(/([٠-٩\d]{1,2}:[٠-٩\d]{2}\s*[صم])\s*الإفطار/) || [])[1] || '');
   const maghribMin = parseClock((raw.strip.match(/مغرب\s*([٠-٩\d]{1,2}:[٠-٩\d]{2}\s*[صم])/) || [])[1] || '');
-  const cdSec = parseCountdown(raw.cd);
+  const heroMin = parseClock(raw.htime);
+  const cdSec = parseCountdown(raw.cd), cdSec2 = parseCountdown(raw2.cd), heroSec = parseCountdown(raw.hero);
 
   if (iftarMin === null) fails.push('could not read the iftar time from the card: ' + raw.two);
   if (maghribMin === null) fails.push('could not read مغرب from the prayer strip: ' + raw.strip);
@@ -112,27 +111,28 @@ function parseCountdown(s) {                   /* "٦ س ٣٥ د ٥١ ث" -> sec
   if (iftarMin !== null && maghribMin !== null && iftarMin !== maghribMin) {
     fails.push('card iftar ' + iftarMin + 'min != strip maghrib ' + maghribMin + 'min (the card reads a different field)');
   }
-  const cdSec2 = parseCountdown(raw2.cd);
-  if (cdSec !== null && cdSec2 !== null) {
-    const drop = cdSec - cdSec2, gap = Math.round((raw2.now - raw.now) / 1000);
-    if (Math.abs(drop - gap) > 2) fails.push('countdown is not live: dropped ' + drop + 's over a ' + gap + 's gap (stale value)');
-  }
-  if (iftarMin !== null && cdSec !== null) {
-    const now = new Date(raw.now);
-    const nowMin = now.getHours() * 60 + now.getMinutes();
-    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000;
-    if (iftarMin <= nowMin) {
-      console.log('note: iftar already passed today, countdown points at suhoor - consistency check skipped');
-    } else {
-      /* the printed iftar is minute-truncated and the countdown was rendered a moment
-         before it was read, so a correct card lands in [-90, +60) seconds. */
-      const drift = (midnight + iftarMin * 60) - (raw2.now / 1000 + cdSec2);   /* seconds */
-      if (!(drift >= -90 && drift < 60)) {
-        fails.push('countdown drift ' + Math.round(drift) + 's: now+countdown=' + Math.round(raw2.now / 1000 + cdSec2) +
-          ' but iftar=' + Math.round(midnight + iftarMin * 60) + ' (countdown "' + raw2.cd + '", iftar "' + raw2.two + '")');
-      }
+
+  /* To the second, without trusting the wall clock: the prayer strip's own countdown and
+     the card's countdown are written by the same one-second tick, so the instant the card
+     counts to must land exactly on the minute the card prints. */
+  let exact = null;
+  if (cdSec !== null && heroSec !== null && heroMin !== null && iftarMin !== null) {
+    const nowDerived = heroMin * 60 - heroSec;              /* seconds since midnight */
+    exact = nowDerived + cdSec - iftarMin * 60;
+    if (Math.abs(exact) > 1) {
+      fails.push('countdown lands ' + exact + 's off the printed iftar: strip now=' + nowDerived +
+        's + countdown=' + cdSec + 's vs iftar=' + iftarMin * 60 + 's (countdown "' + raw.cd + '")');
     }
   }
+
+  /* A countdown that is only computed once at render freezes while the user watches. */
+  if (cdSec !== null && cdSec2 !== null) {
+    const drop = cdSec - cdSec2, gap = Math.round((raw2.now - raw.now) / 1000);
+    if (Math.abs(drop - gap) > 1) fails.push('countdown is not live: dropped ' + drop + 's over a ' + gap + 's gap (frozen value)');
+  }
+  /* seconds field must never read past 59 */
+  const secField = toLatin(raw.cd).match(/(\d+)\s*ث/);
+  if (secField && (+secField[1] > 59 || +secField[1] < 0)) fails.push('seconds field out of range: ' + secField[1]);
 
   const navAlpha = (() => { const m = String(raw.navBg).match(/rgba?\(([^)]+)\)/); if (!m) return 1; const p = m[1].split(',').map(Number); return p.length > 3 ? p[3] : 1; })();
   if (navAlpha < 1) fails.push('bottom nav is translucent (' + raw.navBg + '), content shows through');
@@ -142,6 +142,6 @@ function parseCountdown(s) {                   /* "٦ س ٣٥ د ٥١ ث" -> sec
 
   if (fails.length) { console.error('FAIL'); fails.forEach(f => console.error('  - ' + f)); process.exit(1); }
   console.log('PASS  iftar ' + (iftarMin / 60 | 0) + ':' + String(iftarMin % 60).padStart(2, '0') +
-    '  countdown "' + raw.cd + '"  nav opaque');
+    '  countdown "' + raw.cd + '"  exact=' + (exact === null ? 'n/a' : exact + 's') + '  nav opaque');
   process.exit(0);
 })().catch(e => { console.error('FAIL ' + (e && e.message)); process.exit(1); });

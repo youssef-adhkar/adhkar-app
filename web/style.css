@@ -1975,3 +1975,12 @@ html[data-skin="ramadan"] .vbody .mpage img{filter:sepia(.42) brightness(.60) co
 }
 /* مساحة تحت المحتوى تسدّ الشريط والتنبيه اللي فوقه، عشان آخر سطر ما يتغطاش */
 #main .screen{padding-bottom:152px}
+/* v20.32: في رمضان نص الأزرار المختارة كان غامق على أخضر غامق (١.٦:١ بالقياس
+   من البيكسل). النص بقى أبيض على نفس الخلفية = ٩.٩:١ */
+html[data-skin="ramadan"] .btn-primary,
+html[data-skin="ramadan"] .btn.on,
+html[data-skin="ramadan"] .on,
+html[data-skin="ramadan"] .chip.on{color:#FFFFFF}
+html[data-skin="ramadan"] .d{color:#A9BDB0}
+html[data-skin="ramadan"] .seg .on,
+html[data-skin="ramadan"] .seg button.on{color:#FFFFFF}

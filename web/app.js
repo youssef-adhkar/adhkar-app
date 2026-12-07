@@ -824,9 +824,12 @@
   function startClock(ts) {
     if (clockTimer) clearInterval(clockTimer);
     clockTimer = setInterval(function () {
-      var c = $('#cd');
-      if (!c) { clearInterval(clockTimer); clockTimer = null; return; }
-      c.textContent = countdown(ts);
+      var c = $('#cd'), sea = document.querySelector('.sea-cdn[data-ts]');
+      if (!c && !sea) { clearInterval(clockTimer); clockTimer = null; return; }
+      /* v20.32: العدّاد في بطاقة الموسم كان بيتحسب مرة واحدة وقت الرسم ويقف.
+         بقى بيتحدّث مع ساعة الصلاة كل ثانية، وبنفس الأرقام العربية. */
+      if (c) c.textContent = ar(countdown(ts));
+      if (sea) sea.textContent = ar(countdown(Number(sea.getAttribute('data-ts'))));
     }, 1000);
   }
 
@@ -2144,7 +2147,7 @@
       if (iftar - now > 0) { big = iftar; lbl = 'باقي للإفطار'; small = 'السحور لحد ' + fmtTime(t.fajr); }
       else { big = tm.fajr; lbl = 'باقي للسحور'; small = 'الإفطار ' + fmtTime(iftar); }
       return '<div class="card sea"><div class="card-head"><h2>رمضان</h2><span class="chip-count">' + hijri() + '</span></div>' +
-        '<div class="sea-cd"><div class="sea-cdl">' + lbl + '</div><div class="sea-cdn">' + countdown(big) + '</div>' +
+        '<div class="sea-cd"><div class="sea-cdl">' + lbl + '</div><div class="sea-cdn" data-ts="' + big + '">' + countdown(big) + '</div>' +
         '<div class="sea-cds">' + small + '</div></div>' +
         '<div class="sea-two"><div><b>' + fmtTime(t.fajr) + '</b><span>السحور</span></div><div><b>' + fmtTime(iftar) + '</b><span>الإفطار</span></div></div>' +
         '<div class="sea-row" onclick="App.seasonTog(\'r\',\'fast\')"><div class="sea-t"><b>صمت اليوم</b><span>تسجيل الصيام</span></div><div class="sw' + (fastOn ? ' on' : '') + '"></div></div>' +
