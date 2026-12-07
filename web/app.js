@@ -9357,7 +9357,8 @@
       '<div class="vp-err" id="vpErr"></div>' +
       '<div class="vp-busy" id="vpBusy"><div class="vp-busy-in"><div class="vp-spin"></div><div class="vp-bt" id="vpBt">نجهّز الفيديو…</div><div class="vp-bbar"><i id="vpBbar"></i></div></div></div>';
     e.innerHTML = h;
-    e.className = 'vplay ' + (data.theme === 'day' ? 'day' : 'night');
+    /* v20.28: المعاينة بتاخد تخصص الفيديو نفسه، مش ليلي/نهاري بس. */
+    e.className = 'vplay th-' + (data.theme || 'night') + ' ' + (data.theme === 'day' ? 'day' : 'night');
     e.classList.add('on');
     document.getElementById('vpX').onclick = vpClose;
     document.getElementById('vpPlay').onclick = vpToggle;
@@ -9383,6 +9384,12 @@
       /* v20.28: المعاينة تلبس نفس خط الفيديو، وإلا اللي بيشوفه مش اللي هيتصدّر. */
       ay.style.fontFamily = vpFamOf(VS.font) || ((VPR[VS.th] || VPR.night).fam) || '';
       ay.innerHTML = h; ay.classList.remove('in');
+      /* v20.28: الرقعة وأميري أعرض من المصحفي، بمقاس ثابت بتطلع بره الكادر. نتصغّر لحد ما تدخل. */
+      ay.style.fontSize = '';
+      var fsz = 34;
+      while (fsz > 18 && ay.clientWidth > 0 && ay.scrollWidth > ay.clientWidth + 1) {
+        fsz -= 2; ay.style.fontSize = fsz + 'px';
+      }
       VP.els = ay.querySelectorAll('.vpw');
       VP.tmk = '';
     }
