@@ -418,6 +418,43 @@
     .line 253
     invoke-super {p0, p1, p2, p3}, Landroid/app/Activity;->onActivityResult(IILandroid/content/Intent;)V
 
+    const/4 v0, 0x1
+
+    if-ne p1, v0, :saf_not_mine
+
+    invoke-static {p0, p3}, Lapp/youssef/adhkar/Saver;->safFinish(Landroid/app/Activity;Landroid/content/Intent;)Ljava/lang/String;
+
+    move-result-object v0
+
+    sget-object v1, Lapp/youssef/adhkar/MainActivity;->WEB:Landroid/webkit/WebView;
+
+    if-eqz v1, :saf_ret
+
+    new-instance v2, Ljava/lang/StringBuilder;
+
+    invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v3, "javascript:App.vpSavedResult('"
+
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v2, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    const-string v3, "')"
+
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-virtual {v1, v2}, Landroid/webkit/WebView;->loadUrl(Ljava/lang/String;)V
+
+    :saf_ret
+    return-void
+
+    :saf_not_mine
+
     const/16 v0, 0x12d
 
     const/4 v1, 0x0

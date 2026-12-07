@@ -4,6 +4,14 @@
 
 
 # direct methods
+# v20.48: مسار SAF (اختيار مكان الحفظ) لما MediaStore ما يشتغلش أو الجهاز أقدم من أندرويد ١٠
+.field public static pendingB64:Ljava/lang/String;
+
+.field public static pendingMime:Ljava/lang/String;
+
+.field public static pendingName:Ljava/lang/String;
+
+
 .method public constructor <init>()V
     .locals 0
 
@@ -349,3 +357,219 @@
 
     return-object v0
 .end method
+
+# public static String safStart(Activity act, String name, String b64, String mime)
+# يفتح نافذة اختيار مكان الحفظ ويرجّع "PENDING"، أو "ERR|saf|<سبب>"
+.method public static safStart(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    .locals 3
+
+    sput-object p1, Lapp/youssef/adhkar/Saver;->pendingName:Ljava/lang/String;
+
+    sput-object p2, Lapp/youssef/adhkar/Saver;->pendingB64:Ljava/lang/String;
+
+    sput-object p3, Lapp/youssef/adhkar/Saver;->pendingMime:Ljava/lang/String;
+
+    :try_start_s
+    new-instance v0, Landroid/content/Intent;
+
+    const-string v1, "android.intent.action.CREATE_DOCUMENT"
+
+    invoke-direct {v0, v1}, Landroid/content/Intent;-><init>(Ljava/lang/String;)V
+
+    invoke-virtual {v0, p3}, Landroid/content/Intent;->setType(Ljava/lang/String;)Landroid/content/Intent;
+
+    move-result-object v0
+
+    const-string v1, "android.intent.extra.TITLE"
+
+    invoke-virtual {v0, v1, p1}, Landroid/content/Intent;->putExtra(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;
+
+    move-result-object v0
+
+    const-string v1, "android.intent.category.OPENABLE"
+
+    invoke-virtual {v0, v1}, Landroid/content/Intent;->addCategory(Ljava/lang/String;)Landroid/content/Intent;
+
+    move-result-object v0
+
+    const/4 v1, 0x1
+
+    invoke-virtual {p0, v0, v1}, Landroid/app/Activity;->startActivityForResult(Landroid/content/Intent;I)V
+    :try_end_s
+    .catch Ljava/lang/Throwable; {:try_start_s .. :try_end_s} :catch_s
+
+    const-string v0, "PENDING"
+
+    return-object v0
+
+    :catch_s
+    move-exception v1
+
+    new-instance v0, Ljava/lang/StringBuilder;
+
+    invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v2, "ERR|saf|"
+
+    invoke-virtual {v0, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v1}, Ljava/lang/Throwable;->toString()Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v0
+
+    return-object v0
+.end method
+
+# public static String safFinish(Activity act, Intent data)
+# بيكتب البايتات في المكان اللي المستخدم اختاره، ويرجّع "OK|<uri>|<name>" أو "ERR|saf|<سبب>"
+.method public static safFinish(Landroid/app/Activity;Landroid/content/Intent;)Ljava/lang/String;
+    .locals 7
+
+    :try_start_f
+    if-nez p1, :cond_i1
+
+    const-string v0, "ERR|saf|cancelled"
+
+    return-object v0
+
+    :cond_i1
+    invoke-virtual {p1}, Landroid/content/Intent;->getData()Landroid/net/Uri;
+
+    move-result-object v5
+
+    if-nez v5, :cond_i2
+
+    const-string v0, "ERR|saf|cancelled"
+
+    return-object v0
+
+    :cond_i2
+    sget-object v0, Lapp/youssef/adhkar/Saver;->pendingB64:Ljava/lang/String;
+
+    if-nez v0, :cond_p1
+
+    const-string v0, "ERR|saf|no-pending"
+
+    return-object v0
+
+    :cond_p1
+    sget-object v6, Lapp/youssef/adhkar/Saver;->pendingName:Ljava/lang/String;
+
+    const/16 v1, 0x2c
+
+    invoke-virtual {v0, v1}, Ljava/lang/String;->indexOf(I)I
+
+    move-result v1
+
+    if-ltz v1, :cond_d0
+
+    add-int/lit8 v1, v1, 0x1
+
+    invoke-virtual {v0, v1}, Ljava/lang/String;->substring(I)Ljava/lang/String;
+
+    move-result-object v0
+
+    :cond_d0
+    const/4 v1, 0x0
+
+    invoke-static {v0, v1}, Landroid/util/Base64;->decode(Ljava/lang/String;I)[B
+
+    move-result-object v2
+
+    if-eqz v2, :cond_e
+
+    array-length v3, v2
+
+    if-nez v3, :cond_w
+
+    :cond_e
+    const-string v0, "ERR|saf|empty"
+
+    return-object v0
+
+    :cond_w
+    invoke-virtual {p0}, Landroid/app/Activity;->getContentResolver()Landroid/content/ContentResolver;
+
+    move-result-object v3
+
+    invoke-virtual {v3, v5}, Landroid/content/ContentResolver;->openOutputStream(Landroid/net/Uri;)Ljava/io/OutputStream;
+
+    move-result-object v4
+
+    if-nez v4, :cond_os
+
+    const-string v0, "ERR|saf|stream-null"
+
+    return-object v0
+
+    :cond_os
+    invoke-virtual {v4, v2}, Ljava/io/OutputStream;->write([B)V
+
+    invoke-virtual {v4}, Ljava/io/OutputStream;->flush()V
+
+    invoke-virtual {v4}, Ljava/io/OutputStream;->close()V
+
+    const/4 v0, 0x0
+
+    sput-object v0, Lapp/youssef/adhkar/Saver;->pendingB64:Ljava/lang/String;
+
+    sput-object v0, Lapp/youssef/adhkar/Saver;->pendingName:Ljava/lang/String;
+
+    new-instance v0, Ljava/lang/StringBuilder;
+
+    invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v1, "OK|"
+
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v5}, Landroid/net/Uri;->toString()Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    const-string v1, "|"
+
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v0, v6}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v0
+    :try_end_f
+    .catch Ljava/lang/Throwable; {:try_start_f .. :try_end_f} :catch_f
+
+    return-object v0
+
+    :catch_f
+    move-exception v1
+
+    new-instance v0, Ljava/lang/StringBuilder;
+
+    invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v2, "ERR|saf|"
+
+    invoke-virtual {v0, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v1}, Ljava/lang/Throwable;->toString()Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v0
+
+    return-object v0
+.end method
+

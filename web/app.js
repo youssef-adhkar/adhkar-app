@@ -11019,27 +11019,17 @@ var VPR = {
         var r = '';
         try { r = String(n.saveVideo(nm, b64, mime.split(';')[0]) || ''); } catch (e) { r = 'ERR|call|' + e; }
         window.__vpSave = String(r || '');
-        var p = r.split('|'), box = document.getElementById('vpDone');
-        if (p[0] === 'OK') {
-          toast('الفيديو اتحفظ في Downloads/Sakinah');
-          if (box) box.innerHTML = '<div class="muted" style="direction:ltr;text-align:left;-webkit-user-select:text;user-select:text">' + esc(p[2]) +
-            '</div><div class="btn-row" style="margin-top:8px">' +
-            '<button class="btn btn-ghost" onclick="App.vpOpenSaved(\'' + esc(p[1]) + '\',\'' + esc(mime.split(';')[0]) + '\')">افتح الفيديو</button>' +
-            '<button class="btn btn-ghost" onclick="App.vpShareSaved(\'' + esc(nm) + '\')">شارك</button></div>';
-          window.__vpLastB64 = b64;
-        } else {
-          /* v20.47: الكلام بالعربي في سطر شاشة التصدير، والنص التقني في التشخيص بس.
-             قبل كده كان ERR|... بينزل فوق أزرار المشغّل. */
-          window.__vpLastB64 = b64;
-          var apiOld = (p[1] === 'api');
-          var why = apiOld ? 'الحفظ في مجلد التنزيلات محتاج أندرويد ١٠ أو أحدث على الجهاز ده.'
-                           : 'تعذّر حفظ الفيديو في التنزيلات على الجهاز ده.';
-          toast(apiOld ? 'الحفظ في التنزيلات مش متاح على نسخة أندرويد دي' : 'تعذّر حفظ الفيديو (' + vpMimeTag() + ')');
-          var note = document.getElementById('vpNote');
-          if (note) note.textContent = why + ' تقدر تشارك الفيديو أو تحفظه من المشاركة.';
-          if (box) box.innerHTML = '<div class="btn-row" style="margin-top:8px">' +
-            '<button class="btn btn-primary" onclick="App.vpShareSaved(\'' + esc(nm) + '\')">شارك الفيديو</button></div>';
+        /* v20.48: لو التطبيق فتح نافذة اختيار مكان الحفظ، بنستنى نتيجتها ونكمّل في vpSavedResult */
+        if (r === 'PENDING') {
+          window.__vpPendB64 = b64;
+          window.__vpPendName = nm;
+          window.__vpPendMime = mime;
+          var nt = document.getElementById('vpNote');
+          if (nt) nt.textContent = 'اختار مكان حفظ الفيديو من النافذة اللي فتحت.';
+          toast('اختار مكان حفظ الفيديو');
+          return;
         }
+        vpSaveDone(r, b64, nm, mime);
       };
       fr.readAsDataURL(blob);
     };
@@ -11053,6 +11043,35 @@ var VPR = {
     playSeg(0);
     VP_REC.raf = requestAnimationFrame(draw);
   }
+  /* v20.48: نتيجة الحفظ — من التنزيلات أو من المكان اللي المستخدم اختاره — بتتعالج في مكان واحد */
+  function vpSaveDone(r, b64, nm, mime) {
+    var p = String(r || '').split('|'), box = document.getElementById('vpDone');
+    var note = document.getElementById('vpNote');
+    window.__vpSave = String(r || '');
+    window.__vpLastB64 = b64 || '';
+    if (p[0] === 'OK') {
+      toast('الفيديو اتحفظ');
+      if (note) note.textContent = 'الفيديو اتحفظ. تقدر تفتحه أو تشاركه من هنا.';
+      if (box) box.innerHTML = '<div class="muted" style="direction:ltr;text-align:left;-webkit-user-select:text;user-select:text">' + esc(p[2] || nm) +
+        '</div><div class="btn-row" style="margin-top:8px">' +
+        '<button class="btn btn-ghost" onclick="App.vpOpenSaved(\'' + esc(p[1] || '') + '\',\'' + esc(String(mime || '').split(';')[0]) + '\')">افتح الفيديو</button>' +
+        '<button class="btn btn-ghost" onclick="App.vpShareSaved(\'' + esc(nm) + '\')">شارك</button></div>';
+      return;
+    }
+    /* v20.47: الكلام بالعربي في سطر شاشة التصدير، والنص التقني في التشخيص بس. */
+    var cancelled = (p[1] === 'saf');
+    var why = cancelled ? 'ما اتحفظش الفيديو. جرّب تاني واختار مكان الحفظ.' : 'تعذّر حفظ الفيديو على الجهاز ده.';
+    toast(cancelled ? 'ما اتحفظش الفيديو' : 'تعذّر حفظ الفيديو (' + vpMimeTag() + ')');
+    if (note) note.textContent = why + ' تقدر تشارك الفيديو أو تحفظه من المشاركة.';
+    if (box) box.innerHTML = '<div class="btn-row" style="margin-top:8px">' +
+      '<button class="btn btn-primary" onclick="App.vpShareSaved(\'' + esc(nm) + '\')">شارك الفيديو</button></div>';
+  }
+  /* بينداها التطبيق بعد ما المستخدم يختار مكان الحفظ */
+  App.vpSavedResult = function (r) {
+    var b64 = window.__vpPendB64 || '', nm = window.__vpPendName || 'sakinah.webm', mm = window.__vpPendMime || '';
+    window.__vpPendB64 = ''; window.__vpPendName = ''; window.__vpPendMime = '';
+    vpSaveDone(String(r || ''), b64, nm, mm);
+  };
   App.vpOpenSaved = function (uri, mime) {
     var n = native(), r = '';
     try { r = String(n.openVideo(uri, mime) || ''); } catch (e) { r = 'ERR|call|' + e; }

@@ -241,3 +241,15 @@ Unproven on device: the StatFs call itself, which cannot run here; if it throws,
 - نتيجة `OK` → بيحفظ زي الأول (830,116 بايت).
 متحقق من الـAPK المبني (20.47): اسم الواجهة «Android» في `MainActivity`، و`saveVideo` عليه `@JavascriptInterface`، والفحص `SDK_INT`/`0x1d` موجود جوه `saveVideo`، وصفر نسخ من الكلمة المجرّدة.
 غير مُثبت: إن جهازه فعلًا أقل من أندرويد ١٠ — ده استنتاج من شكل الاستثناء، والرسالة الجديدة (`ERR|api|<n>` أو `ERR|bridge|<الكلاس>`) هتقوله على طول.
+
+## F15 — مسار حفظ ثانٍ بنافذة اختيار المكان (SAF) لكل الأجهزة (v20.48)
+`Bridge.saveVideo` بقى: لو `SDK_INT >= 29` يجرّب `Saver.save` (MediaStore Downloads)، ولو النتيجة مش `OK` أو رمى استثناء → `Saver.safStart`. ولو أقل من 29 → `safStart` على طول.
+`Saver.safStart` بيفتح `ACTION_CREATE_DOCUMENT` بنوع الفيديو واسم افتراضي، وبيحفظ الاسم والبايتات والنوع في حقول ثابتة، ويرجّع `PENDING`. `Saver.safFinish` بياخد نتيجة النافذة، بيفكّ الـbase64، بيكتب في الـURI اللي المستخدم اختاره، وينضّف الحالة، ويرجّع `OK|<uri>|<name>` أو `ERR|saf|<سبب>`.
+`MainActivity.onActivityResult` بقى بيلتقط requestCode 1، بينادي `safFinish`، وبيرجّع النتيجة للصفحة بـ`javascript:App.vpSavedResult('...')`.
+الواجهة: `PENDING` → «اختار مكان حفظ الفيديو من النافذة اللي فتحت.»؛ والنتيجة بقت بتتعالج في دالة واحدة `vpSaveDone` للاتنين (MediaStore وSAF): نجاح → اسم الملف + «افتح الفيديو» + «شارك»؛ فشل أو إلغاء → سطر عربي + «شارك الفيديو».
+هارنس الصفحة (`/tmp/cdp/rec52.js`، بست بيرجّع `PENDING`):
+- `PENDING` → سطر «اختار مكان حفظ الفيديو…»، ومفيش نتيجة في مكان النتيجة.
+- بعدها `App.vpSavedResult('OK|content://test/9|sakinah-x.webm')` → «الفيديو اتحفظ…» + «افتح الفيديو» + «شارك».
+- بعدها `App.vpSavedResult('ERR|saf|cancelled')` → «ما اتحفظش الفيديو. جرّب تاني واختار مكان الحفظ…» + «شارك الفيديو»، والنص التقني محفوظ للتشخيص.
+متحقق من الـAPK المبني: `CREATE_DOCUMENT` و`safStart`/`safFinish` جوه `Saver`، وفحص `SDK_INT` + `safStart` جوه `Bridge.saveVideo`، و`onActivityResult` فيه `safFinish` و`vpSavedResult`.
+**غير قابل للاختبار هنا**: نافذة اختيار المكان نفسها (`ACTION_CREATE_DOCUMENT`) — محتاجة جهاز/محاكي أندرويد. الهارنس أثبت نص الصفحة وتحليل النتيجة بس.
