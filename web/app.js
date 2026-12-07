@@ -8255,15 +8255,25 @@
          at a still screen. */
       clearTimeout(v17wdT);
       v17wdT = setTimeout(function () {
-        toast('لو مظهرش اختيار المشاركة، يبقى الجهاز ما قدرش يجهّز الفيديو — جرّب «شارك صورة» أو قلّل عدد الآيات');
-      }, 20000);
+        toast('الفيديو: المُرمِّز ما ردّش خلال ١٢ ثانية — جرّب «شارك صورة» أو قلّل عدد الآيات');
+      }, 12000);
     });
   }
   V17.shareSync = function (p, a) {
     if (!syBuild(p, a)) { toast('اختَر آية الأول'); return; }
     var words = SY.words.slice(), r = syRec();
     toast('نجهّز الفيديو…');
+    /* v20.32: لو التوقيتات ما وصلتش خالص، ما ينفعش الشاشة تفضل ساكتة */
+    var _went = 0;
+    var _segsT = setTimeout(function () {
+      if (_went) return;
+      _went = 1;
+      toast('الفيديو: التوقيتات ما وصلتش — بجرب طريقة الجهاز');
+      v17nativeVideo(p, a, SY.url);
+    }, 15000);
     v17segs(function (segs, url) {
+      clearTimeout(_segsT);
+      if (_went) return;
       if (!segs || !url) {
         toast('توقيتات الكلمات غير متاحة مع ' + r.n + ' — سنُجهّز الفيديو بالصوت');
         v17nativeVideo(p, a, SY.url);
@@ -8287,13 +8297,13 @@
       fontReady.then(function () {
         var okFace = true;
         try { okFace = !(document.fonts && document.fonts.check) || document.fonts.check('700 132px "QuranCard"'); } catch (e) { okFace = true; }
-        if (!okFace) { toast('لم يُحمَّل خط الآيات. أعد المحاولة'); return null; }
+        if (!okFace) { toast('الفيديو: خط الآيات ما اتحمّلش'); return null; }
         return v17pickVCodec(cv.width, cv.height);
       }).then(function (vc) {
         if (!vc) { v17nativeVideo(p, a, url); return; }
         return v17pcm(url, t0, durMs).then(function (ab) {
           return v17encAudio(ab).then(function (au) {
-            if (!au) { v17nativeVideo(p, a, url); return; }
+            if (!au) { toast('الفيديو: ترميز الصوت رجع فاضي — بجرب طريقة الجهاز'); v17nativeVideo(p, a, url); return; }
             return v17encVideo(cv, ctx, p, a, t0, segs, words, N, FPS, vc).then(function (vf) {
               var blocks = [], i;
               for (i = 0; i < vf.length; i++) blocks.push({ track: 1, ts: vf[i].ts, data: vf[i].data, key: vf[i].key });
@@ -8307,6 +8317,7 @@
                 codecDelayNs: Math.round((au.preSkip || 0) / 48000 * 1e9),
                 blocks: blocks
               });
+              if (!out || !out.byteLength) { toast('الفيديو: التجميع رجع فاضي — بجرب طريقة الجهاز'); v17nativeVideo(p, a, url); return; }
               var blob = new Blob([out], { type: 'video/webm' });
               var fr = new FileReader();
               fr.onload = function () {
@@ -8314,7 +8325,11 @@
                 if (nn && nn.shareFileBase64) {
                   try { nn.shareFileBase64('ayah-' + p + '-' + a + '.webm', b64, 'video/webm'); toast('الفيديو جاهز للمشاركة'); return; } catch (e) {}
                 }
-                toast('أُنشئ الفيديو لكن المشاركة غير متاحة');
+                toast('الفيديو اتعمل لكن المشاركة مش متاحة على النسخة دي');
+              };
+              fr.onerror = function () {
+                toast('الفيديو: قراءة الملف فشلت (' + Math.round(blob.size / 1048576 * 10) / 10 + ' ميجا)');
+                v17nativeVideo(p, a, url);
               };
               fr.readAsDataURL(blob);
             });
@@ -8942,7 +8957,9 @@
         try { got = n.dlHas(p.n) || ''; } catch (e) {}
         if (got) { res(1); return; }
         var el = Date.now() - t0;
-        if (el > 180000) { rej(new Error('التحميل طال')); return; }
+        /* v20.31: الباب اللي بيتعلّق كان بيفضل ٣ دقايق (١٨٠ ثانية + محاولة تانية)
+           والعدّاد واقف، فالمستخدم بيحس إن التحميل وقف. بقى ٤٥ ثانية. */
+        if (el > 45000) { rej(new Error('التحميل طال')); return; }
         if (tries < 2 && el > 5000 * (tries + 1)) { tries++; kick(); }
         setTimeout(step, 400);
       };
@@ -8957,11 +8974,16 @@
     /* الباب اللي بيفشل بيتجرّب تاني مرة واحدة، وبعدها بيتسجّل وبنكمّل الباقي */
     var attempt = function (left) {
       return mwbDlOne(p).then(function () { return mwbReadJson(p.n); }).then(function (txt) {
-        var arr;
-        try { arr = JSON.parse(txt); } catch (e) { throw new Error('الملف تالف'); }
-        if (!arr || !arr.length) throw new Error('الباب فاضي');
-        if (arr.length !== p.c) throw new Error('عدد المداخل (' + arr.length + ') مش زي المتوقع (' + p.c + ')');
-        return mwbPut('tmp:' + p.n, new Blob([txt]));
+        /* v20.31: الباب الأول نصه ١٣ ميجا. كان بيتفك لمصفوفة كاملة وبيفضل عايش
+           جنب الـBlob في نفس اللحظة، فالصفحة بتحمل ضعف الحجم. بناخد العدد بس
+           وبنفكّ المصفوفة على طول، وبعد الكتابة بنسيب النص يتمسح. */
+        var cnt = 0;
+        try { var arr = JSON.parse(txt); cnt = arr.length; arr = null; } catch (e) { throw new Error('الملف تالف'); }
+        if (!cnt) throw new Error('الباب فاضي');
+        if (cnt !== p.c) throw new Error('عدد المداخل (' + cnt + ') مش زي المتوقع (' + p.c + ')');
+        var blob = new Blob([txt]);
+        txt = null;
+        return mwbPut('tmp:' + p.n, blob).then(function () { blob = null; });
       }).catch(function (e) {
         if (left > 0) return attempt(left - 1);
         fails[p.n] = String((e && e.message) || e);
