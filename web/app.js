@@ -716,6 +716,7 @@
       ((t && t.imsak && t.lastThird) ? '<div class="v20-night">' + icon('moon', 12) +
         '<span>الإمساك ' + fmtTime(t.imsak) + '</span><i>·</i><span>الثلث الأخير ' + fmtTime(t.lastThird) + '</span></div>' : '') +
       '</div>';
+    h += seasonCard();
     h += '<div class="v20-quick">' +
       '<button class="v20-q" onclick="App.go(\'mushaf\')">' + icon('book', 22) + '<span>المصحف</span></button>' +
       '<button class="v20-q" onclick="App.go(\'tasbih\')">' + icon('beads', 22) + '<span>السبحة</span></button>' +
@@ -2105,6 +2106,57 @@
     if (!m) return { day: 1, month: '', year: 0 };
     return { day: parseInt(m[1], 10), month: m[2], year: parseInt(m[3], 10) };
   }
+  /* ===== بطاقة الموسم على الرئيسية: الجمعة ورمضان ===== */
+  function seasonSkin() { try { return document.documentElement.getAttribute('data-skin') || ''; } catch (e) { return ''; } }
+  function seasonTog(kind, k) {
+    if (kind === 'f') { var st = fridayState(); st[k] = !st[k]; store('friday_' + dayKey(), JSON.stringify(st)); }
+    else { store(k + '_' + dayKey(), load(k + '_' + dayKey(), '') === '1' ? '0' : '1'); }
+    try { buzz(12); } catch (e) {}
+    render();
+  }
+  function seasonCard() {
+    var sk = seasonSkin();
+    if (sk === 'friday') {
+      var st = fridayState();
+      var items = [['ghusl', 'الغُسل', 'اغتسل وتطهّر قبل الخروج'], ['tib', 'الطِّيب والسواك', 'من سنن الجمعة الظاهرة'],
+        ['bukoor', 'التبكير إلى المسجد', 'من بكّر كان له من الأجر ما ورد'], ['kahf', 'قراءة سورة الكهف', 'نور بين الجمعتين'],
+        ['salawat', 'الصلاة على النبي ﷺ', 'أكثِر منها يوم الجمعة'], ['dua', 'دعاء ساعة الإجابة', 'آخر ساعة قبل المغرب']];
+      var done = 0, rows = '';
+      for (var i = 0; i < items.length; i++) {
+        var on = !!st[items[i][0]]; if (on) done++;
+        rows += '<div class="sea-row" onclick="App.seasonTog(\'f\',\'' + items[i][0] + '\')">' +
+          '<div class="sea-t"><b>' + items[i][1] + '</b><span>' + items[i][2] + '</span></div>' +
+          '<div class="sw' + (on ? ' on' : '') + '"></div></div>';
+      }
+      return '<div class="card sea"><div class="card-head"><h2>اليوم الجمعة</h2><span class="chip-count">' + ar(done) + ' من ' + ar(items.length) + '</span></div>' +
+        '<div class="sea-hero" onclick="App.openSurah(18)"><div class="sea-hi">' + icon('book', 20) + '</div>' +
+        '<div class="sea-ht"><b>سورة الكهف</b><span>١٠٨ آية · نور بين الجمعتين</span></div><i class="sea-hb">افتح</i></div>' + rows + '</div>';
+    }
+    if (sk === 'ramadan') {
+      var t = times(0), now = Date.now(), iftar = t.maghrib, tm = times(1);
+      var fastOn = load('fast_' + dayKey(), '') === '1';
+      var tar = load('taraweeh_' + dayKey(), '') === '1';
+      var qiy = load('qiyam_' + dayKey(), '') === '1';
+      var doneR = parseInt(load('ramadanDone', '0'), 10) || 0;
+      var kk = parseInt(load('khatmaCount', '1'), 10) || 1;
+      var totalR = 604 * kk, pctR = Math.min(1, doneR / totalR);
+      var big, small, lbl;
+      if (iftar - now > 0) { big = iftar; lbl = 'باقي للإفطار'; small = 'السحور لحد ' + fmtTime(t.fajr); }
+      else { big = tm.fajr; lbl = 'باقي للسحور'; small = 'الإفطار ' + fmtTime(iftar); }
+      return '<div class="card sea"><div class="card-head"><h2>رمضان</h2><span class="chip-count">' + hijri() + '</span></div>' +
+        '<div class="sea-cd"><div class="sea-cdl">' + lbl + '</div><div class="sea-cdn">' + countdown(big) + '</div>' +
+        '<div class="sea-cds">' + small + '</div></div>' +
+        '<div class="sea-two"><div><b>' + fmtTime(t.fajr) + '</b><span>السحور</span></div><div><b>' + fmtTime(iftar) + '</b><span>الإفطار</span></div></div>' +
+        '<div class="sea-row" onclick="App.seasonTog(\'r\',\'fast\')"><div class="sea-t"><b>صمت اليوم</b><span>تسجيل الصيام</span></div><div class="sw' + (fastOn ? ' on' : '') + '"></div></div>' +
+        '<div class="sea-row" onclick="App.seasonTog(\'r\',\'taraweeh\')"><div class="sea-t"><b>التراويح</b><span>قيام الليل بعد العشاء</span></div><div class="sw' + (tar ? ' on' : '') + '"></div></div>' +
+        '<div class="sea-row" onclick="App.seasonTog(\'r\',\'qiyam\')"><div class="sea-t"><b>القيام</b><span>العشر الأواخر وقيام الليل</span></div><div class="sw' + (qiy ? ' on' : '') + '"></div></div>' +
+        '<div class="sea-kh"><div class="sea-khl"><b>الختمة</b><span>' + ar(doneR) + ' من ' + ar(totalR) + ' صفحة</span></div>' +
+        '<div class="sea-bar"><i style="width:' + Math.round(pctR * 100) + '%"></i></div></div>' +
+        '<button class="btn btn-ghost" style="margin-top:10px" onclick="App.go(\'adhkar\')">ورد رمضان · أذكار الصباح والمساء</button></div>';
+    }
+    return '';
+  }
+
   function renderRamadan() {
     var k = parseInt(load('khatmaCount', '1'), 10) || 1;
     var hp = hijriParts();
@@ -8174,7 +8226,7 @@
     openSurah: openSurah, openPage: openPage, jumpPage: jumpPage, amin: amin,
     sunTab: setSunTab, sunCat: setSunCat, moreHadith: moreHadith, search: search,
     moreWird: moreWird, setWird: setWird, setMem: setMem, qsearch: qsearch, toggleTafsir: toggleTafsir,
-    setTheme: setTheme, themeNow: resolveTheme, openHadithFull: openHadithFull, closeHadithFull: closeHadithFull, testNotify: testNotify, openNotifySettings: openNotifySettings, openBattery: openBattery,
+    setTheme: setTheme, seasonTog: seasonTog, themeNow: resolveTheme, openHadithFull: openHadithFull, closeHadithFull: closeHadithFull, testNotify: testNotify, openNotifySettings: openNotifySettings, openBattery: openBattery,
     openLoc: openLoc, closeLoc: closeLoc, setCity: setCity, useDevice: useDevice, locFilter: locFilter,
     back: back, openAt: openAt, moreQ: moreQ, shareAyah: shareAyah, shareAyahImage: shareAyahImage, previewAyahImage: previewAyahImage, saveNote: saveNote,
     testMode: testMode, sahabi: sahabi, toggleHC: toggleHC, backupFile: backupFile, restoreFile: restoreFile, restoreFromText: restoreFromText,

@@ -1924,9 +1924,9 @@ html[data-skin="friday"]{
 /* وضع رمضان: ليل أخضر غامق + ذهب الفانوس */
 html[data-skin="ramadan"]{
   --bg:#06100C; --bg2:#0B1A13; --surface:#0E2118; --surface2:#132A1F;
-  --ink:#F1EEE2; --ink2:#A9BDB0; --ink3:#7E9287;
+  --ink:#F1EEE2; --ink2:#A9BDB0; --ink3:#8FA396;
   --line:#1D3A2C; --line2:#173024;
-  --brand:#2C8F6B; --brand2:#3AAE83; --brand-ink:#04140D;
+  --brand:#1E6E52; --brand2:#257A5B; --brand-ink:#FFFFFF;
   --gold:#E7C169; --gold2:#F8E2A8; --gold-soft:#2A2413;
   --shadow:0 18px 44px rgba(0,0,0,.55);
   --shadow-sm:0 10px 26px rgba(0,0,0,.40);
@@ -1934,3 +1934,34 @@ html[data-skin="ramadan"]{
   --ring-track:rgba(231,193,105,.20);
   --pattern-op:.075;
 }
+
+/* ===== بطاقة الموسم (الجمعة / رمضان) ===== */
+.sea .sea-hero{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:linear-gradient(135deg,var(--hero1),var(--hero2));color:var(--hero-ink);margin:2px 0 6px;cursor:pointer}
+.sea .sea-hi{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.14);color:var(--gold2);flex:0 0 auto}
+.sea .sea-ht{flex:1;min-width:0}
+.sea .sea-ht b{display:block;font-family:var(--head);font-size:1.02rem}
+.sea .sea-ht span{font-size:.74rem;opacity:.82}
+.sea .sea-hb{font-style:normal;font-size:.8rem;font-weight:700;padding:8px 16px;border-radius:999px;background:var(--gold2);color:#20180A;flex:0 0 auto}
+.sea-row{display:flex;align-items:center;gap:12px;padding:11px 2px;border-top:1px solid var(--line2);cursor:pointer}
+.sea-t{flex:1;min-width:0}
+.sea-t b{display:block;font-size:.9rem;color:var(--ink)}
+.sea-t span{display:block;font-size:.72rem;color:var(--ink3);margin-top:2px}
+.sea-cd{text-align:center;padding:16px 10px 14px;border-radius:18px;background:linear-gradient(160deg,var(--hero1),var(--hero2));color:var(--hero-ink);margin-bottom:10px}
+.sea-cdl{font-size:.78rem;opacity:.85}
+.sea-cdn{font-family:var(--num);font-size:2rem;font-weight:700;color:var(--gold2);margin:5px 0;letter-spacing:.5px}
+.sea-cds{font-size:.76rem;opacity:.8}
+.sea-two{display:flex;gap:10px;margin-bottom:4px}
+.sea-two>div{flex:1;text-align:center;padding:11px 8px;border-radius:14px;background:var(--surface2);border:1px solid var(--line2)}
+.sea-two b{display:block;font-family:var(--num);font-size:1.08rem;color:var(--ink)}
+.sea-two span{font-size:.72rem;color:var(--ink3)}
+.sea-kh{margin-top:12px;padding-top:12px;border-top:1px solid var(--line2)}
+.sea-khl{display:flex;justify-content:space-between;align-items:baseline;font-size:.84rem;color:var(--ink2);margin-bottom:8px}
+.sea-khl b{color:var(--ink)}
+.sea-bar{height:8px;border-radius:999px;background:var(--ring-track);overflow:hidden}
+.sea-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--brand),var(--brand2))}
+html[data-skin="friday"] .brand-sub{color:#7A5E1C}
+/* ورقة المصحف في رمضان */
+html[data-skin="ramadan"] .mpage.txt{background:linear-gradient(180deg,#0F1A14,#0B130E);color:#EFE6CE;box-shadow:0 0 0 1px rgba(231,193,105,.35)}
+html[data-skin="ramadan"] .mtext,html[data-skin="ramadan"] .bsm{color:#EFE6CE}
+html[data-skin="ramadan"] .sbanner span{color:#F8E2A8}
+html[data-skin="ramadan"] .vbody .mpage img{filter:sepia(.42) brightness(.60) contrast(1.04) saturate(.85)}
