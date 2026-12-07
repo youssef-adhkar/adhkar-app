@@ -8829,6 +8829,12 @@
     jobs.push(mwbDel('meta'));
     return Promise.all(jobs);
   }
+  /* v20.34: بقايا التحميل القديم بس — مش الأبواب اللي خلصت */
+  function mwbClearTmp() {
+    var jobs = [], i;
+    for (i = 0; i < MWB.PARTS.length; i++) jobs.push(mwbDel('tmp:' + MWB.PARTS[i].n));
+    return Promise.all(jobs);
+  }
   function mwbCard() {
     var h = '<div class="card mwb-card" id="mwbcard"><div class="mwb-h"><b>الموسوعة الكاملة</b><span class="mwb-n">' + ar(26104) + ' مدخل</span></div>';
     if (MWB.state === 'ready') {
@@ -8910,14 +8916,19 @@
       if (m && m.done && m.tag === MWB.TAG) { MWB.state = 'ready'; mwbPatchCard(); var g = document.getElementById('mwfull'); if (g) g.innerHTML = mwbResults(); }
     }).catch(function () {});
   }
-  function mwbFail(msg) { MWB.state = 'failed'; MWB.err = msg; MWB.got = 0; return mwbClearAll().then(function () { mwbPatchCard(); var g = document.getElementById('mwfull'); if (g) g.innerHTML = mwbResults(); }); }
+  /* v20.34: الفشل مش بيمسح اللي نزل */
+  function mwbFail(msg) {
+    MWB.state = 'failed'; MWB.err = msg;
+    return Promise.resolve().then(function () { mwbPatchCard(); var g = document.getElementById('mwfull'); if (g) g.innerHTML = mwbResults(); });
+  }
   function mwbStart() {
     if (MWB.state === 'downloading') return;
     var need = MWB.total + 8 * 1048576;
     var go = function () {
       MWB.state = 'downloading'; MWB.got = 0; MWB.done = 0; MWB.err = '';
       mwbPatchCard();
-      mwbClearAll().then(function () { return mwbRun(0); }).catch(function (e) { mwbFail(String(e && e.message || e)); });
+      /* v20.34: مفيش مسح. اللي نزل قبل كده بيفضل، والتحميل بيكمّل الناقص بس. */
+      mwbClearTmp().then(function () { return mwbRun(0); }).catch(function (e) { mwbFail(String(e && e.message || e)); });
     };
     try {
       if (navigator.storage && navigator.storage.estimate) {
@@ -8981,51 +8992,53 @@
     if (i >= MWB.PARTS.length) return mwbCommit(fails);
     var p = MWB.PARTS[i], base = 0, k;
     for (k = 0; k < i; k++) base += MWB.PARTS[k].b;
-    /* الباب اللي بيفشل بيتجرّب تاني مرة واحدة، وبعدها بيتسجّل وبنكمّل الباقي */
+    /* v20.34: الباب اللي خلص بيتحفظ باسمه النهائي على طول، فإعادة المحاولة بتنزّل
+       الناقص بس. والملف اللي بينزل بيتقرا ويتحقق منه قبل ما نثق فيه: أي ملف نزل
+       ناقص أو بايظ بيتمسح وبيتنزّل من الأول، بدل ما يفضل واقف مكانه ويقفل الباب. */
     var attempt = function (left) {
-      return mwbDlOne(p).then(function () { return mwbReadJson(p.n); }).then(function (txt) {
-        /* v20.31: الباب الأول نصه ١٣ ميجا. كان بيتفك لمصفوفة كاملة وبيفضل عايش
-           جنب الـBlob في نفس اللحظة، فالصفحة بتحمل ضعف الحجم. بناخد العدد بس
-           وبنفكّ المصفوفة على طول، وبعد الكتابة بنسيب النص يتمسح. */
-        var cnt = 0;
-        try { var arr = JSON.parse(txt); cnt = arr.length; arr = null; } catch (e) { throw new Error('الملف تالف'); }
-        if (!cnt) throw new Error('الباب فاضي');
-        if (cnt !== p.c) throw new Error('عدد المداخل (' + cnt + ') مش زي المتوقع (' + p.c + ')');
-        var blob = new Blob([txt]);
-        txt = null;
-        return mwbPut('tmp:' + p.n, blob).then(function () { blob = null; });
+      return mwbGet(p.n).then(function (have) {
+        if (have) return 1;
+        return mwbDlOne(p).then(function () { return mwbReadJson(p.n); }).then(function (txt) {
+          var cnt = 0;
+          try { var arr = JSON.parse(txt); cnt = arr.length; arr = null; } catch (e) { throw new Error('الملف نزل ناقص أو تالف'); }
+          if (!cnt) throw new Error('الباب فاضي');
+          if (cnt !== p.c) throw new Error('عدد المداخل (' + cnt + ') مش زي المتوقع (' + p.c + ')');
+          var blob = new Blob([txt]);
+          txt = null;
+          return mwbPut(p.n, blob).then(function () {
+            blob = null;
+            try { var nn = native(); if (nn && nn.dlDelete) nn.dlDelete(p.n); } catch (x) {}
+            return 2;
+          });
+        });
+      }).then(function () {
+        MWB.got = base + p.b; mwbProgressUI();
       }).catch(function (e) {
+        var msg = String((e && e.message) || e);
+        /* الملف اللي على الجهاز مش سليم: بيتمسح، والمحاولة الجاية بتنزّله من الأول */
+        try { var n2 = native(); if (n2 && n2.dlDelete) n2.dlDelete(p.n); } catch (x) {}
         if (left > 0) return attempt(left - 1);
-        fails[p.n] = String((e && e.message) || e);
+        fails[p.n] = msg;
       });
     };
-    return attempt(1).then(function () {
-      MWB.got = base + p.b; mwbProgressUI();
-      return mwbRun(i + 1, fails);
-    });
+    return attempt(1).then(function () { return mwbRun(i + 1, fails); });
   }
   function mwbCommit(fails) {
-    var jobs = [], i;
     fails = fails || {};
-    if (Object.keys(fails).length) {
-      return mwbFail('مش قدرت أنزّل ' + ar(Object.keys(fails).length) + ' باب من ' + ar(MWB.PARTS.length) + '. جرّب تاني لما النت يرجع.');
+    var names = Object.keys(fails), k, first = names[0] || '', at = 0;
+    if (names.length) {
+      for (k = 0; k < MWB.PARTS.length; k++) if (MWB.PARTS[k].n === first) at = k + 1;
+      return mwbFail('مش قدرت أنزّل ' + ar(names.length) + ' باب من ' + ar(MWB.PARTS.length) +
+        '. أول واحد وقف: ' + first + ' (باب ' + ar(at) + ') — ' + fails[first] +
+        '. اللي نزل محفوظ، والزرار بيكمّل من عنده.');
     }
-    for (i = 0; i < MWB.PARTS.length; i++) {
-      jobs.push((function (p) {
-        return mwbGet('tmp:' + p.n).then(function (b) {
-          if (!b) throw new Error('جزء ناقص');
-          return mwbPut(p.n, b).then(function () { return mwbDel('tmp:' + p.n); });
-        });
-      })(MWB.PARTS[i]));
-    }
-    return Promise.all(jobs).then(function () {
-      return mwbPut('meta', { done: 1, tag: MWB.TAG, n: 26104 });
-    }).then(function () {
+    return mwbPut('meta', { done: 1, tag: MWB.TAG, n: 26104 }).then(function () {
       MWB.state = 'ready'; MWB.got = MWB.total;
       mwbPatchCard();
       var g = document.getElementById('mwfull'); if (g) g.innerHTML = mwbResults();
     });
   }
+
   function mwbFind(chIdx, id) {
     var p = MWB.PARTS[chIdx];
     if (!p) return Promise.reject(new Error('الباب مش معروف'));
@@ -10097,37 +10110,73 @@ var VPR = {
     /* mp4 needs length-prefixed samples with the avcC in the sample description */
     return new Promise(function (res, rej) {
       var frames = [], done = false, n = 0, desc = null;
+      /* v20.34: لو المُرمِّز سكت، لازم نعرف ونقول. قبل كده flush() كان ممكن يفضل
+         معلّق للأبد: مفيش resolve، ومفيش reject، ومفيش رسالة، والشريط واقف عند ٩٥٪
+         لأن آخر تحديث ليه بيحصل عند ٩٥٪. */
+      var lastBeat = Date.now(), watch = null, flushT = null;
+      function finish(err, val) {
+        if (done) return;
+        done = true;
+        if (watch) { clearInterval(watch); watch = null; }
+        if (flushT) { clearTimeout(flushT); flushT = null; }
+        if (err) rej(err); else res(val);
+      }
+      function beat() { lastBeat = Date.now(); }
+      watch = setInterval(function () {
+        if (done) return;
+        if (Date.now() - lastBeat > 10000) finish(new Error('المُرمِّز وقف عند إطار ' + n + ' من ' + N));
+      }, 1000);
       var enc = new VideoEncoder({
         output: function (chunk, meta) {
-          var u = new Uint8Array(chunk.byteLength); chunk.copyTo(u);
-          if (frames.length < 2) window.__vpMeta = (window.__vpMeta || '') + JSON.stringify({ t: chunk.type, m: !!meta, dc: !!(meta && meta.decoderConfig), d: !!(meta && meta.decoderConfig && meta.decoderConfig.description), h: Array.prototype.slice.call(u.subarray(0, 8)) });
-          if (!desc && meta && meta.decoderConfig && meta.decoderConfig.description) {
-            var d = meta.decoderConfig.description;
-            window.__vpDT = Object.prototype.toString.call(d) + ' len=' + d.byteLength;
-            desc = (d instanceof ArrayBuffer) ? new Uint8Array(d.slice(0)) : new Uint8Array(d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength));
-          }
-          frames.push({ ts: Math.round(chunk.timestamp / 1000), data: u, key: chunk.type === 'key' });
+          beat();
+          /* v20.34: أي خطأ جوه الـoutput بيوقف تسليم الإطارات ويسيب flush معلّق */
+          try {
+            var u = new Uint8Array(chunk.byteLength); chunk.copyTo(u);
+            if (frames.length < 2) window.__vpMeta = (window.__vpMeta || '') + JSON.stringify({ t: chunk.type, m: !!meta, dc: !!(meta && meta.decoderConfig), d: !!(meta && meta.decoderConfig && meta.decoderConfig.description), h: Array.prototype.slice.call(u.subarray(0, 8)) });
+            if (!desc && meta && meta.decoderConfig && meta.decoderConfig.description) {
+              var d = meta.decoderConfig.description;
+              window.__vpDT = Object.prototype.toString.call(d) + ' len=' + d.byteLength;
+              desc = (d instanceof ArrayBuffer) ? new Uint8Array(d.slice(0)) : new Uint8Array(d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength));
+            }
+            frames.push({ ts: Math.round(chunk.timestamp / 1000), data: u, key: chunk.type === 'key' });
+          } catch (e) { finish(e); }
         },
-        error: function (e) { if (!done) { done = true; rej(e); } }
+        error: function (e) { finish(e); }
       });
       enc.configure(cfg);
+      var qSpin = 0;
       function go() {
-        /* the encoder has a queue and it is small. Pushing a whole clip at it stalls
-           the encoder and the export never finishes, so wait for room first. */
-        if (enc.encodeQueueSize > 6) { setTimeout(go, 4); return; }
-        var guard = 0;
-        while (n < N && guard++ < 4 && enc.encodeQueueSize <= 6) {
-          draw(n);
-          window.__vpN = n;
-          var vf = new VideoFrame(cv, { timestamp: Math.round(n * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
-          enc.encode(vf, { keyFrame: n === 0 || n % 120 === 0 });
-          vf.close(); n++;
-        }
-        if (n < N) { setTimeout(go, 0); return; }
+        if (done) return;
+        try {
+          /* the encoder has a queue and it is small. Pushing a whole clip at it stalls
+             the encoder and the export never finishes, so wait for room first. */
+          if (enc.encodeQueueSize > 6) {
+            /* v20.34: طابور مليان ما يفضلش يعيد المحاولة للأبد من غير رسالة */
+            if (!qSpin) qSpin = Date.now();
+            else if (Date.now() - qSpin > 10000) { finish(new Error('طابور المُرمِّز وقف عند إطار ' + n + ' من ' + N)); return; }
+            setTimeout(go, 4); return;
+          }
+          qSpin = 0;
+          var guard = 0;
+          while (n < N && guard++ < 4 && enc.encodeQueueSize <= 6) {
+            draw(n);
+            window.__vpN = n;
+            var vf = new VideoFrame(cv, { timestamp: Math.round(n * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
+            enc.encode(vf, { keyFrame: n === 0 || n % 120 === 0 });
+            vf.close(); n++;
+          }
+          if (n < N) { setTimeout(go, 0); return; }
+        } catch (e) { finish(e); return; }
+        /* v20.34: flush بيفضل معلّق لو المُرمِّز ما ردّش على آخر إطار */
+        flushT = setTimeout(function () {
+          if (done) return;
+          finish(new Error('انتظار آخر إطار وقف ١٢ ثانية (إطار ' + n + ' من ' + N + ')'));
+        }, 12000);
         enc.flush().then(function () {
           try { enc.close(); } catch (e) {}
-          if (!done) { done = true; frames.desc = desc; res(frames); }
-        }).catch(function (e) { if (!done) { done = true; rej(e); } });
+          frames.desc = desc;
+          finish(null, frames);
+        }).catch(function (e) { finish(e); });
       }
       go();
     });
@@ -10460,6 +10509,15 @@ var VPR = {
     toast('توقيت الكلمات مع ' + ((r && r.n) ? r.n : 'هذا القارئ') + ' لسه بيتجهّز. الفيديو هيتفتح أول ما يخلص، وتقدر تسمع التلاوة أو تشارك الصوت دلوقتي.');
     return false;
   }
+  /* v20.34: اسم آخر خطوة وصلها التصدير، بالعربي، من غير كلام مطوّرين */
+  function vpStageName() {
+    var s = String(window.__vpStage || ''), n = window.__vpN, N = window.__vpFrames;
+    var m = { 'audio-pick': 'تجهيز الصوت', 'font': 'تحميل خط الآيات', 'codec': 'اختيار طريقة الترميز',
+      'audio': 'تجهيز الصوت', 'mux': 'تجميع الملف', 'encode': 'ترميز الفيديو' };
+    var k = s.split(':')[0], nm = m[k] || 'بداية التصدير';
+    if (k === 'encode' && typeof n === 'number' && N) return nm + ' — إطار ' + ar(n + 1) + ' من ' + ar(N);
+    return nm;
+  }
   function vpShareTap() {
     if (VP.busy) return;
     if (!vpGate()) return;
@@ -10471,10 +10529,18 @@ var VPR = {
         toast('تجهيز الفيديو جوه التطبيق مش متاح على الجهاز ده دلوقتي. اللي اخترته محفوظ، ومش هطلع فيديو مش هو اللي شوفته.');
         return;
       }
+      /* v20.34: حارس على التصدير كله. أي تعليق، مهما كان سببه، بينتهي برسالة
+         بتقول آخر خطوة وصلها بدل شاشة ساكتة. بيتشال وقت تسليم الملف للمشاركة. */
+      var handed = 0;
+      var wd = setTimeout(function () {
+        if (handed) return;
+        toast('التصدير وقف عند: ' + vpStageName() + '. مفيش ملف اتبعت.');
+      }, 45000);
       vpExportClip(false, true).then(function (r) {
+        handed = 1; clearTimeout(wd);
         if (r && r.ok) return;
         toast('التصدير وقف قبل الآخر. مفيش ملف اتبعت.');
-      }).catch(function () { toast('التصدير وقف قبل الآخر. مفيش ملف اتبعت.'); });
+      }).catch(function () { handed = 1; clearTimeout(wd); toast('التصدير وقف قبل الآخر. مفيش ملف اتبعت.'); });
     });
   }
 
