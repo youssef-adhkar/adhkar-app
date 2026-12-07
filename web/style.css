@@ -1876,3 +1876,26 @@ html[data-theme="night"] #viewer .mpage .mtext{background:linear-gradient(180deg
 .mw-src,.mw-d{direction:ltr;unicode-bidi:isolate}
 .mw-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:.74rem;opacity:.9;margin:0 0 10px}
 .mw-go{padding:4px 11px;border-radius:999px;border:1px solid rgba(214,178,94,.4);background:rgba(0,0,0,.2);color:#e8d9a8;font-size:.74rem;cursor:pointer;font-family:inherit}
+
+/* v20.25: حرف الصفحة بيبان عليه ظل وهو بيتسحب، فالصفحة تبان ورقة فوق ورقة */
+#vBody.mp-dragging .mpage{box-shadow:-16px 0 28px rgba(0,0,0,.34),16px 0 28px rgba(0,0,0,.34)}
+[data-theme="day"] #vBody.mp-dragging .mpage{box-shadow:-16px 0 24px rgba(60,45,20,.20),16px 0 24px rgba(60,45,20,.20)}
+
+/* v20.26: اسم المؤلف بقى زرار بيفلتر على كتبه */
+.bc-a .bc-au{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px;text-decoration-color:rgba(216,180,99,.55)}
+.bc-a .bc-au:active{opacity:.7}
+
+/* v20.26: رفّ العلماء في المكتبة */
+.bk-sch{margin:2px 0 10px}
+.bk-sch-lbl{font-size:.62rem;color:var(--mut,#9c9);opacity:.85;margin:0 2px 6px}
+.bk-sch-row{display:flex;flex-wrap:wrap;gap:6px}
+
+/* v20.26: رفّ العلماء سطر واحد بيتسحب أفقيًا، عشان الكتب تفضل ظاهرة تحته */
+.bk-sch-row{flex-wrap:nowrap!important;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px;scrollbar-width:none}
+.bk-sch-row::-webkit-scrollbar{display:none}
+.bk-sch-row .chip{flex:0 0 auto;max-width:210px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* v20.27: إيقاف التذكير نهائيًا من نفس النافذة، مش من الإعدادات بس */
+.rem-off{display:block;width:100%;margin-top:12px;padding:8px 0;background:none;border:0;
+  color:#6B5A2A;font-family:inherit;font-size:.78rem;text-decoration:underline;opacity:.72;cursor:pointer}
+.rem-off:active{opacity:1}

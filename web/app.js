@@ -42,9 +42,14 @@
   function RIY() { return lzGet('RIYAD', { books: [], h: [] }); }
   function lzIdle(fn) { var go = function () { if (document.querySelector('.lock-screen')) return setTimeout(go, 700); try { fn(); } catch (e) {} }; setTimeout(go, 900); }
   /* v19: الملفات التقيلة (غزوات/أربعون/مكتبة) تتحمّل بعد أول رسم بدل ما توقف الفتح */
+  var LZFAIL = {};
   function lazyData(src, which) {
     var el = document.createElement('script');
     el.src = src; el.async = true;
+    el.onerror = function () {
+      LZFAIL[which] = 1;
+      try { if (which === 'mw' && S.screen === 'mawsuah') render(); } catch (e) {}
+    };
     el.onload = function () {
       if (which === 'ghaz') GHAZ = window.GHAZ || GHAZ;
       if (which === 'naw') NAWAWI = window.NAWAWI || NAWAWI;
@@ -234,7 +239,10 @@
      algorithm, and this is the number he looks at every time he opens the app. */
   function heroT(t){ var m=String(t).split(' '); return '<span class="hap">'+(m[1]||'')+'</span> '+m[0]; }
   function hijri() {
-    try { return ar(new Date().toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' })); }
+    try {
+      var t = new Date().toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      return ar(t.replace('،', ''));
+    }
     catch (e) { return ''; }
   }
   function countdown(ts) {
@@ -1173,7 +1181,13 @@
     el.innerHTML = cards;
     if (c) c.textContent = ar(nA) + ' آية فيها «' + q + '»' + (nT ? ' + ' + ar(nT) + ' في التفسير' : '') + (res.length > lim ? '، المعروض ' + ar(lim) : '');
   }
-  function qsearch(v) { S.qQ = v; S.qLim = 40; paintQuranSearch(); }
+  var _qT = 0;
+  function qsearch(v) {
+    if (v === S.qQ) return;
+    S.qQ = v; S.qLim = 40;
+    clearTimeout(_qT);
+    _qT = setTimeout(function () { try { paintQuranSearch(); } catch (e) {} }, 180);
+  }
   function moreQ() { S.qLim = (S.qLim || 40) + 40; paintQuranSearch(); }
 
   function surahIndexCard() {
@@ -1248,6 +1262,13 @@
     return String(s || '').replace(/[\u064B-\u0652\u0670\u06D6-\u06ED\u0640]/g, '')
       .replace(/[\u0622\u0623\u0625\u0671]/g, '\u0627').replace(/\u0649/g, '\u064A')
       .replace(/\u0629/g, '\u0647').replace(/\s+/g, ' ').trim();
+  }
+  /* v20.26: «ابن باز» لازم تلاقي «عبد العزيز بن باز». الناس بتكتب ابن، والبيانات
+     مكتوبة بن. وكمان «عبدالعزيز» و«عبد العزيز» يبقوا حاجة واحدة. */
+  function bkNorm(x) {
+    return normAr(x)
+      .replace(/(^|\s)\u0627\u0628\u0646(?=\s|$)/g, '$1\u0628\u0646')
+      .replace(/\u0639\u0628\u062f\s+/g, '\u0639\u0628\u062f');
   }
   function searchQuran(q) {
     var nq = normAr(q);
@@ -1846,7 +1867,14 @@
     var m = $('#hmore');
     if (m) m.innerHTML = (!S.sunQ && r.lim < r.total) ? '<button class="btn btn-ghost" style="margin-bottom:14px" onclick="App.moreHadith()">المزيد</button>' : '';
   }
-  function search(q) { S.sunQ = q; paintHadith(); }
+  /* v20.24: البحث مبقاش بيشتغل مع كل حرف — استنى لحد ما يبطّل كتابة، عشان الجهاز ما يعلّقش */
+  var _sT = 0;
+  function search(q) {
+    if (q === S.sunQ) return;
+    S.sunQ = q;
+    clearTimeout(_sT);
+    _sT = setTimeout(function () { try { paintHadith(); } catch (e) {} }, 180);
+  }
 
   function setSunTab(t) { S.sunTab = t; render(); }
   function setSunCat(i) { S.sunCat = i; S.sunLimit = 20; render(); }
@@ -2088,7 +2116,13 @@
     paintSearch();
     afterRender();
   }
-  function gsearch(v) { S.gq = v; paintSearch(); }
+  var _gT = 0;
+  function gsearch(v) {
+    if (v === S.gq) return;
+    S.gq = v;
+    clearTimeout(_gT);
+    _gT = setTimeout(function () { try { paintSearch(); } catch (e) {} }, 220);
+  }
   function suggest(w) {
     S.gq = w;
     var i = document.getElementById('gq');
@@ -2335,16 +2369,11 @@
       '<button class="' + (fs === '1.25' ? 'on' : '') + '" onclick="App.setFont(1.25)">أكبر</button>' +
       '<span class="ind"></span></div><div class="muted" style="margin-top:10px">يغيّر حجم كل نصوص التطبيق.</div></div>';
 
-    h += '<div class="card"><div class="card-head"><h2>فحص دعم تصدير الفيديو</h2></div>' +
-      '<div class="muted">يفحص هل جهازك يستطيع تجهيز الفيديو داخل التطبيق. لا ينتج أي فيديو ولا يرسل شيئًا.</div>' +
-      '<button class="btn btn-ghost" style="margin-top:10px" onclick="App.vpProbe()">افحص الآن</button>' +
-      '<div class="muted" id="vpProbeOut" style="margin-top:10px;direction:rtl"></div></div>';
-
     h += '<div class="card"><div class="card-head"><h2>الإشعارات</h2></div>' +
       row('prayer', 'تنبيه عند الأذان', 'خمس صلوات في مواعيدها') +
       row('pre', 'تنبيه قبل الصلاة ' + ar(parseInt(load('preMin', '10'), 10) || 10) + ' دقائق', 'استعداد مبكر') +
       row('adhkar', 'تذكير أذكار الصباح والمساء والنوم', 'بعد الفجر والعصر وبعد العشاء') +
-      row('adhanSound', 'صوت الأذان', 'يشتغل مع شاشة الأذان') +
+      row('adhanSound', 'تشغيل الصوت مع إشعار الأذان', 'لو مقفول، الإشعار ييجي بدون صوت') +
       row('keepAlive', 'العمل الدائم في الخلفية', 'إشعار ثابت يمنع النظام من إيقاف التطبيق') +
       row('wird', 'تذكير ورد القرآن', 'كل يوم الساعة ٨ مساءً') +
       row('content', 'حديث ومعلومة', 'حديث أو معلومة كل ٤ ساعات') +
@@ -2427,7 +2456,7 @@
       '<div class="muted" style="margin-top:8px">لو ضغطت «صليت» يفتح التطبيق أذكار ما بعد الصلاة ويسجّل الصلاة في سجل الصلوات بالرئيسية.</div></div>';
 
     var mz = load('muezzin', '0');
-    h += '<div class="card"><div class="card-head"><h2>صوت الأذان</h2></div>' +
+    h += '<div class="card"><div class="card-head"><h2>نغمة الأذان</h2></div>' +
       '<div class="seg" style="margin:0 0 8px">' +
       '<button class="' + (mz === '0' ? 'on' : '') + '" onclick="App.setMuezzin(\'0\')">أذان كامل</button>' +
       '<button class="' + (mz === '1' ? 'on' : '') + '" onclick="App.setMuezzin(\'1\')">أذان قصير</button>' +
@@ -2470,7 +2499,7 @@
       '<div class="muted" style="margin-top:10px">إذا لم تصل الإشعارات، فاسمح بها واستثنِ التطبيق من توفير البطارية.</div></div>';
 
     h += '<div class="card"><div class="card-head"><h2>عن التطبيق</h2></div>' +
-      '<div class="muted">Sakinah — الإصدار <span id="verTaps">' + (updAr(updInfo().name) || '') + '</span><br>أذكار الصباح والمساء والنوم وبعد الصلاة، مواقيت الصلاة لموقعك بدون إنترنت، ورد ١٥ صفحة يوميًا، وصفحة حفظ من جزء عمّ.<br><br>نصوص الأذكار من حصن المسلم. صفحات المصحف من مصحف المدينة (رواية حفص).</div></div>';
+      '<div class="muted">Sakinah — الإصدار <span id="verTaps">' + (updAr(updInfo().name) || '') + '</span><br>أذكار الصباح والمساء والنوم وبعد الصلاة، مواقيت الصلاة لموقعك بدون إنترنت، ورد ١٥ صفحة يوميًا، وصفحة حفظ من جزء عمّ.<br><br>نصوص الأذكار من حصن المسلم. صفحات المصحف من مصحف المدينة (رواية حفص).</div><div style="margin-top:10px"><button class="btn btn-ghost" onclick="App.vpProbe()">فحص دعم تصدير الفيديو</button><div class="muted" id="vpProbeOut" style="margin-top:8px;direction:rtl"></div></div></div>';
 
     $('#main').innerHTML = '<div class="screen">' + updTopCard() + h + '</div>';
   }
@@ -2558,8 +2587,9 @@
     if (n) { try { cur = !!JSON.parse(n.settings())[k]; } catch (e) {} }
     if (n) { try { n.setPref(k, !cur); } catch (e) {} }
     if (n && k === 'keepAlive' && n.setKeepAlive) { try { n.setKeepAlive(!cur); } catch (e) {} }
-    else { store('pref_' + k, (!cur) ? '1' : '0'); }
+    else if (!n) { store('pref_' + k, (!cur) ? '1' : '0'); }
     buzz(10);
+    toast(!cur ? 'تم التشغيل' : 'تم الإيقاف');
     renderSettings();
   }
   function setTimePref(k, v, msg) {
@@ -5001,7 +5031,30 @@
       '<button class="btn btn-ghost" onclick="App.dlClear()">حذف كل الصوت المحمّل</button></div></div>';
   }
   var _dlT = 0;
-  function dlWatch() { clearInterval(_dlT); _dlT = setInterval(function () { if (S.screen !== 'audio') { clearInterval(_dlT); return; } var st = dlState(); renderAudioPatch(st); if (!st.active || !st.active.length) clearInterval(_dlT); }, 1500); }
+  /* v20.24: المتابعة بتفضل شغالة حتى لو ساب الشاشة، وبتقول له خلص ولا فشل */
+  var _dlPend = {}, _dlWas = {}, _dlMsg = '';
+  function dlWatch() {
+    clearInterval(_dlT);
+    _dlT = setInterval(function () {
+      var st = dlState(), act = {}, i, a;
+      (st.active || []).forEach(function (x) { act[x.name] = x.pct; _dlPend[x.name] = 1; _dlWas[x.name] = 1; });
+      for (var nm in _dlPend) {
+        if (!_dlPend.hasOwnProperty(nm)) continue;
+        if (act[nm] != null) continue;
+        var r = curRec(), done = false;
+        try { done = !!(native() && native().dlHas && native().dlHas(nm)); } catch (e) {}
+        delete _dlPend[nm];
+        if (done) { _dlMsg = 'تم تنزيل السورة'; toast('تم تنزيل السورة ✓'); }
+        else { _dlMsg = 'فشل تنزيل السورة — جرّب تاني'; toast('فشل تنزيل السورة، جرّب تاني'); }
+        try { if (S.screen === 'audio') render(); } catch (e) {}
+      }
+      try { renderAudioPatch(st); } catch (e) {}
+      if (!st.active || !st.active.length) {
+        var left = 0; for (var k2 in _dlPend) if (_dlPend.hasOwnProperty(k2)) left++;
+        if (!left) clearInterval(_dlT);
+      }
+    }, 1500);
+  }
   function renderAudioPatch(st) { var e = document.getElementById('offList'); if (e) e.innerHTML = offListHTML(st); }
   function offListHTML(st) {
     var r = curRec(), h = '';
@@ -5022,6 +5075,7 @@
     var c = v13el('div', 'card', '<div class="card-head"><h2>التحميل للاستماع بدون إنترنت</h2><span class="chip-count">' + esc(r.n) + '</span></div>' +
       '<div class="btn-row"><button class="btn btn-ghost" onclick="App.dlRange(78,114)">جزء عمّ كله</button><button class="btn btn-ghost" onclick="App.dlRange(1,114)">المصحف كله</button></div>' +
       '<div class="muted" style="margin:8px 0">تُحفظ الملفات داخل التطبيق لهذا القارئ فقط. كل سورة تُشغَّل من الجهاز لو كانت محمّلة.</div>' +
+      (_dlMsg ? '<div class="dl-msg" style="margin:0 4px 8px;color:var(--ok)">' + esc(_dlMsg) + '</div>' : '') +
       '<div id="offList" class="off-list">' + offListHTML(dlState()) + '</div>');
     m.insertBefore(c, m.children[1] || null);
     try { dlPrune(60); } catch (e) {}
@@ -6032,17 +6086,17 @@
     return out;
   }
   function bkGrid() {
-    var L = window.BOOKS || [], q = normAr(BK.q || ''), h = '', n = 0;
+    var L = window.BOOKS || [], q = bkNorm(BK.q || ''), h = '', n = 0;
     for (var i = 0; i < L.length; i++) {
       var b = L[i];
       if (BK.cat !== 'الكل' && b.c !== BK.cat) continue;
-      if (q && normAr(b.t + ' ' + b.a + ' ' + b.c).indexOf(q) < 0) continue;
+      if (q && bkNorm(b.t + ' ' + b.a + ' ' + b.c).indexOf(q) < 0) continue;
       n++;
       var st = bstate(b.id), dl = !!st.dl;
       h += '<div class="bcard">' +
-        '<div class="bc-top"><span class="bc-cat">' + esc(b.c) + '</span><span class="bc-sz">' + bsize(b.s) + ' م.ب</span></div>' +
+        '<div class="bc-top"><span class="bc-cat">' + esc(b.c) + '</span><span class="bc-sz">' + (b.ext ? 'مطبوعة' : bsize(b.s) + ' م.ب') + '</span></div>' +
         '<div class="bc-t">' + esc(b.t) + '</div>' +
-        '<div class="bc-a">' + esc(b.a) + ' <button class="bc-dots" onclick="App.sharhOpen(\'' + b.id + '\')">⋮ الشروح</button></div>' +
+        '<div class="bc-a"><button class="bc-au" onclick="App.bkAuthor(\'' + b.id + '\')">' + esc(b.a) + '</button> <button class="bc-dots" onclick="App.sharhOpen(\'' + b.id + '\')">⋮ الشروح</button></div>' +
         '<button class="bc-btn' + (dl ? ' on' : '') + '" id="bc_' + b.id + '" onclick="App.bookAct(\'' + b.id + '\')">' +
         (dl ? 'فتح الكتاب' : '<i id="bp_' + b.id + '">تحميل</i>') + '</button>' +
         '</div>';
@@ -6391,7 +6445,7 @@
     h2.parentNode.removeChild(h2);
     if (!head.children.length) head.parentNode.removeChild(head);
   }
-  var ACC = { home: 4, settings: 1, khatma: 2, coach: 3, riyad: 2, names: 3, mtimes: 1, sec: 2, stats: 2, cal: 2, tasbih: 2, duas: 2, nawawi: 2, mawaqif: 2, prophets: 2, friday: 2, ramadan: 2, qibla: 2, audio: 2, wird: 2 };
+  var ACC = { home: 4, settings: 99, khatma: 2, coach: 3, riyad: 2, names: 3, mtimes: 1, sec: 2, stats: 2, cal: 2, tasbih: 2, duas: 2, nawawi: 2, mawaqif: 2, prophets: 2, friday: 2, ramadan: 2, qibla: 2, audio: 2, wird: 2 };
   function v15decorate() {
     var sc = document.querySelector('#main > .screen');
     if (!sc) return;
@@ -6552,7 +6606,7 @@
     var bg = ctx.createLinearGradient(0, 0, W * 0.35, H);
     bg.addColorStop(0, '#0E5744'); bg.addColorStop(0.55, '#0B4A3A'); bg.addColorStop(1, '#06322A');
     ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-    v14pat(ctx, W, H, 'rgba(227,197,117,.10)');
+    v14pat(ctx, W, H, 'rgba(227,197,117,.16)');
     var gl = ctx.createRadialGradient(W / 2, 40, 40, W / 2, 40, 760);
     gl.addColorStop(0, 'rgba(227,197,117,.20)'); gl.addColorStop(1, 'rgba(227,197,117,0)');
     ctx.fillStyle = gl; ctx.fillRect(0, 0, W, H);
@@ -6561,6 +6615,33 @@
     ctx.fillStyle = pg; v14rr(ctx, 58, 58, W - 116, H - 116, 24); ctx.fill();
     ctx.strokeStyle = 'rgba(227,197,117,.95)'; ctx.lineWidth = 5; v14rr(ctx, 26, 26, W - 52, H - 52, 28); ctx.stroke();
     ctx.strokeStyle = 'rgba(227,197,117,.40)'; ctx.lineWidth = 1.5; v14rr(ctx, 44, 44, W - 88, H - 88, 20); ctx.stroke();
+    (function () {
+      ctx.save();
+      v14rr(ctx, 58, 58, W - 116, H - 116, 24); ctx.clip();
+      var wg = ctx.createRadialGradient(W / 2, H * 0.44, 30, W / 2, H * 0.44, H * 0.42);
+      wg.addColorStop(0, 'rgba(255,248,222,.85)');
+      wg.addColorStop(1, 'rgba(255,248,222,0)');
+      ctx.fillStyle = wg; ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+      var q, pts = [[78, 78, 1, 1], [W - 78, 78, -1, 1], [78, H - 78, 1, -1], [W - 78, H - 78, -1, -1]];
+      var cw = 46;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(176,138,46,.55)'; ctx.lineWidth = 2.4;
+      for (q = 0; q < pts.length; q++) {
+        var px0 = pts[q][0], py0 = pts[q][1], sx = pts[q][2], sy = pts[q][3];
+        ctx.beginPath();
+        ctx.moveTo(px0 + sx * cw, py0); ctx.lineTo(px0, py0); ctx.lineTo(px0, py0 + sy * cw);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(px0 + sx * 26, py0 + sy * 26);
+        ctx.lineTo(px0 + sx * 14, py0 + sy * 26);
+        ctx.lineTo(px0 + sx * 26, py0 + sy * 14);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(176,138,46,.55)';
+        ctx.fill();
+      }
+      ctx.restore();
+    })();
     ctx.textAlign = 'center'; ctx.direction = 'rtl';
     ctx.fillStyle = '#0B4A3A'; ctx.font = '800 42px ' + FH;
     ctx.fillText('حديث نبوي', W / 2, 152);
@@ -6581,10 +6662,12 @@
       if (lines.length * Math.round(fs * 1.9) <= 720 || fs <= 26) break;
       fs -= 2;
     }
-    var lh = Math.round(fs * 1.9), totalH = lines.length * lh, y0 = (H - 300 - totalH) / 2 + 200;
+    var by = H - 300;
+    var lh = Math.round(fs * 1.9), totalH = lines.length * lh;
+    var top0 = 250, bot0 = by - 40;
+    var y0 = top0 + Math.max(0, (bot0 - top0 - totalH) / 2) + Math.round(fs * 0.78);
     ctx.font = '700 ' + fs + 'px ' + FQ; ctx.fillStyle = '#14231D';
     for (var L = 0; L < lines.length; L++) ctx.fillText(lines[L], W / 2, y0 + L * lh);
-    var by = H - 300;
     ctx.strokeStyle = 'rgba(176,138,46,.45)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(W / 2 - 120, by); ctx.lineTo(W / 2 + 120, by); ctx.stroke();
     var ref = String(h.ref || '').replace(/\s+/g, ' ').trim();
@@ -6602,13 +6685,19 @@
     }
     var gr = String(h.grade || '').split(' · ')[0];
     if (gr) {
+      /* v20.26: الدرجة الطويلة كانت بتطلع بره الحدود وتلزق في الحرفين.
+         بنقصّها بنقط لحد ما تدخل جوه البطاقة. */
       ctx.font = '700 30px ' + FH;
-      var tw = ctx.measureText(gr).width + 56;
+      var gtxt = gr, gmax = W - 240, gfs = 30;
+      while (ctx.measureText(gtxt).width > gmax && gfs > 22) { gfs -= 2; ctx.font = '700 ' + gfs + 'px ' + FH; }
+      while (ctx.measureText(gtxt).width > gmax && gtxt.length > 10) gtxt = gtxt.slice(0, gtxt.length - 2);
+      if (gtxt !== gr) gtxt = gtxt.replace(/[\s·.،]+$/, '') + '…';
+      var tw = ctx.measureText(gtxt).width + 56;
       ctx.fillStyle = 'rgba(176,138,46,.14)';
       v14rr(ctx, W / 2 - tw / 2, by + 96, tw, 60, 30); ctx.fill();
       ctx.strokeStyle = 'rgba(176,138,46,.55)'; ctx.lineWidth = 2;
       v14rr(ctx, W / 2 - tw / 2, by + 96, tw, 60, 30); ctx.stroke();
-      ctx.fillStyle = '#0B4A3A'; ctx.fillText(gr, W / 2, by + 138);
+      ctx.fillStyle = '#0B4A3A'; ctx.fillText(gtxt, W / 2, by + 138);
     }
     ctx.fillStyle = 'rgba(30,42,34,.45)'; ctx.font = '600 26px ' + FH;
     ctx.fillText('Sakinah · من هدي النبي ﷺ', W / 2, H - 96);
@@ -6646,11 +6735,11 @@
     return o;
   }
   function bkFiltered() {
-    var L = window.BOOKS || [], q = normAr(BK.q || ''), out = [];
+    var L = window.BOOKS || [], q = bkNorm(BK.q || ''), out = [];
     for (var i = 0; i < L.length; i++) {
       var b = L[i];
       if (BK.cat !== 'الكل' && b.c !== BK.cat) continue;
-      if (q && normAr(b.t + ' ' + b.a + ' ' + b.c).indexOf(q) < 0) continue;
+      if (q && bkNorm(b.t + ' ' + b.a + ' ' + b.c).indexOf(q) < 0) continue;
       out.push(b);
     }
     return out;
@@ -6662,12 +6751,14 @@
       var b = L[i], st = bstate(b.id), dl = !!st.dl, busy = bkBusy(b.id), part = st.part || 0, err = !!BKERR[b.id];
       var lbl = dl ? 'فتح الكتاب' : (busy ? '…' : (err ? 'إعادة المحاولة' : (part > 20000 ? 'استكمال' : 'تحميل')));
       h += '<div class="bcard">' +
-        '<div class="bc-top"><span class="bc-cat">' + esc(b.c) + '</span><span class="bc-sz">' + bsize(b.s) + ' م.ب</span></div>' +
+        '<div class="bc-top"><span class="bc-cat">' + esc(b.c) + '</span><span class="bc-sz">' + (b.ext ? 'مطبوعة' : bsize(b.s) + ' م.ب') + '</span></div>' +
         '<div class="bc-t">' + esc(b.t) + '</div>' +
-        '<div class="bc-a">' + esc(b.a) + ' <button class="bc-dots" onclick="App.sharhOpen(\'' + b.id + '\')">⋮ الشروح</button></div>' +
+        '<div class="bc-a"><button class="bc-au" onclick="App.bkAuthor(\'' + b.id + '\')">' + esc(b.a) + '</button> <button class="bc-dots" onclick="App.sharhOpen(\'' + b.id + '\')">⋮ الشروح</button></div>' +
         (b.scan ? '<div class="bc-scan-row"><span class="bc-scan">مصوّرة · بدون بحث</span></div>' : '') +
-        '<button class="bc-btn' + (dl ? ' on' : '') + '" id="bc_' + b.id + '" onclick="App.bookAct(\'' + b.id + '\')">' +
-        (dl ? 'فتح الكتاب' : '<i id="bp_' + b.id + '">' + lbl + '</i>') + '</button>' +
+        (b.ext
+          ? '<button class="bc-btn" onclick="App.bookOpen(\'' + b.id + '\')">صفحة الناشر</button>'
+          : '<button class="bc-btn' + (dl ? ' on' : '') + '" id="bc_' + b.id + '" onclick="App.bookAct(\'' + b.id + '\')">' +
+            (dl ? 'فتح الكتاب' : '<i id="bp_' + b.id + '">' + lbl + '</i>') + '</button>') +
         (busy ? '<button class="bc-x" onclick="App.bookCancel(\'' + b.id + '\')">إلغاء التنزيل</button>' : '') +
         (err && !busy && !dl ? '<div class="bc-err">تعذّر تنزيل الكتاب. جرّب تاني بالضغط على الزر.</div>' : '') +
         '</div>';
@@ -6687,12 +6778,65 @@
       if (cats[i] === 'الكل') continue;
       h += '<button class="chip' + (BK.cat === cats[i] ? ' on' : '') + '" onclick="App.bookCat(\'' + esc(cats[i]) + '\')">' + esc(cats[i]) + ' <b>' + ar(cnt[cats[i]] || 0) + '</b></button>';
     }
+    /* v20.26: أقسام العلماء — كل عالم له رفّ باسمه، مش اسم على كارت وسط ٤٠٩ كتب */
+    var sch = bkScholars();
+    if (sch.length) {
+      h += '<div class="bk-sch"><div class="bk-sch-lbl">أقسام العلماء</div><div class="chips bk-sch-row">';
+      for (var si = 0; si < sch.length; si++) {
+        var on = (BK.q === sch[si].a && BK.cat === 'الكل');
+        h += '<button class="chip' + (on ? ' on' : '') + '" onclick="App.bkScholar(' + si + ')">' + esc(sch[si].a) + ' <b>' + ar(sch[si].n) + '</b></button>';
+      }
+      h += '</div></div>';
+    }
     h += '</div></div><div class="bk-grid" id="bkgrid">' + bkGrid() + '</div></div>';
     $('#main').innerHTML = h;
   };
   V16API.bookMore = function () { BK.lim = (BK.lim || 24) + 36; var g = document.getElementById('bkgrid'); if (g) g.innerHTML = bkGrid(); };
   V16API.bookQ = function (v) { BK.q = v; BK.lim = 24; var g = document.getElementById('bkgrid'); if (g) g.innerHTML = bkGrid(); };
+  /* v20.26: الضغط على اسم المؤلف يفلتر على كتبه. قبل كده الاسم كان سطر نص بس،
+     ومفيش طريقة تشوف كل كتب عالم واحد غير إنك تكتب اسمه بنفسك. */
+  V16API.bkAuthor = function (id) {
+    var L = window.BOOKS || [], b = null, i;
+    for (i = 0; i < L.length; i++) if (String(L[i].id) === String(id)) { b = L[i]; break; }
+    if (!b || !b.a) return;
+    BK.q = b.a; BK.cat = 'الكل'; BK.lim = 24;
+    renderBooks();
+    try { var m = document.getElementById('main'); if (m) m.scrollTop = 0; } catch (e) {}
+  };
   V16API.bookCat = function (c) { BK.cat = c; BK.lim = 24; renderBooks(); };
+  /* v20.26: كتاب مطبوع — بنفتح صفحة الناشر بدل ما ننزّل ملف مش موجود */
+  V16API.bookOpen = function (id) {
+    var b = bookById(id);
+    if (!b || !b.u) return;
+    try { if (window.Android && Android.openUrl) { Android.openUrl(b.u); return; } } catch (e) {}
+    try { window.open(b.u, '_blank'); } catch (e) {}
+  };
+  /* العلماء اللي ليهم ٣ كتب أو أكتر، الأغزر الأول. الترتيب ثابت لأن BOOKS ثابتة. */
+  function bkScholars() {
+    var L = window.BOOKS || [], cnt = {}, i, out = [], seen = {};
+    for (i = 0; i < L.length; i++) { var a = L[i].a; if (a) cnt[a] = (cnt[a] || 0) + 1; }
+    /* الأسماء اللي المستخدم طلبها بالاسم بتظهر دايمًا في الأول، حتى لو كتبها قليلة.
+       والباقي بالأغزر. ومش بنحط أقسام مش أشخاص (قسم المحتوى، مجموعة من المؤلفين). */
+    var PIN = ['علاء حامد', 'محمد بن صالح العثيمين', 'عبد العزيز بن باز', 'صالح بن فوزان الفوزان',
+      'عبد الرحمن بن ناصر السعدي', 'ابن القيم', 'محمد بن عبد الوهاب'];
+    for (i = 0; i < PIN.length; i++) {
+      if (cnt[PIN[i]] && !seen[PIN[i]]) { out.push({ a: PIN[i], n: cnt[PIN[i]] }); seen[PIN[i]] = 1; }
+    }
+    var rest = [];
+    for (var k in cnt) if (cnt.hasOwnProperty(k) && cnt[k] >= 3 && !seen[k]) {
+      if (/قسم|مجموعة|الفريق|فريق/.test(k)) continue;
+      rest.push({ a: k, n: cnt[k] });
+    }
+    rest.sort(function (x, y) { return (y.n - x.n) || (x.a < y.a ? -1 : 1); });
+    return out.concat(rest).slice(0, 18);
+  }
+  V16API.bkScholar = function (i) {
+    var sch = bkScholars();
+    if (!sch[i]) return;
+    BK.q = sch[i].a; BK.cat = 'الكل'; BK.lim = 24;
+    renderBooks();
+    try { var m = document.getElementById('main'); if (m) m.scrollTop = 0; } catch (e) {}
+  };
 
   /* ---- 6) تشغيل ---- */
   V16API.initV16 = function () {
@@ -7636,7 +7780,7 @@
       /* v20.3: the layout measures text, so the exact faces must be in before the first frame */
       try {
         if (document.fonts && document.fonts.load) {
-          var jobs = ['700 132px "QuranCard"', '700 132px "Quran Naskh"', '800 52px "Cairo"'];
+          var jobs = ['400 132px "Amiri Quran"', '700 132px "QuranCard"', '700 132px "Quran Naskh"', '800 52px "Cairo"'];
           var left = jobs.length;
           function tick() { if (--left <= 0) fin(); }
           jobs.forEach(function (f) {
@@ -8052,9 +8196,20 @@
   }
   function renderMawsuah() {
     if (!window.MAWSUAH) {
+      var failed = !!LZFAIL.mw || !!S._mwSlow;
       $('#main').innerHTML = '<div class="screen"><div class="card"><div class="card-head"><h2>الموسوعة</h2></div>' +
-        '<div class="muted">جارٍ التحميل…</div></div></div>';
+        (failed
+          ? '<div class="muted">تعذّر تحميل الموسوعة. المحتوى موجود جوه التطبيق، والمشكلة في قراءته هذه المرة.</div>' +
+            '<button class="btn btn-primary" style="margin-top:12px" onclick="App.mwReload()">أعد المحاولة</button>'
+          : '<div class="muted">جارٍ التحميل…</div>') +
+        '</div></div>';
       if (!S._mw) { S._mw = 1; lazyData('data/mawsuah.js', 'mw'); }
+      if (!failed && !S._mwT) {
+        S._mwT = setTimeout(function () {
+          S._mwT = 0;
+          if (!window.MAWSUAH && S.screen === 'mawsuah') { S._mwSlow = 1; render(); }
+        }, 7000);
+      }
       return;
     }
     var cats = mwCats(), L = mwAll(), h = '', i;
@@ -8066,6 +8221,11 @@
     h += '</div></div><div id="mwlist">' + mwList() + '</div></div>';
     $('#main').innerHTML = h;
   }
+  V16API.mwReload = function () {
+    S._mw = 0; S._mwSlow = 0; LZFAIL.mw = 0;
+    try { var old = document.querySelectorAll('script[src*="mawsuah.js"]'); for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]); } catch (e) {}
+    renderMawsuah();
+  };
   V16API.mwQ = function (v) { MW.q = v; MW.lim = 12; var g = document.getElementById('mwlist'); if (g) g.innerHTML = mwList(); };
   V16API.mwCat = function (c) { MW.cat = c; MW.lim = 12; renderMawsuah(); };
   V16API.mwMore = function () { MW.lim = (MW.lim || 12) + 12; var g = document.getElementById('mwlist'); if (g) g.innerHTML = mwList(); };
@@ -8173,8 +8333,10 @@
       '<button class="' + (VS.dur === 5 ? 'on' : '') + '" onclick="App.vsDur(5)">٥ ث</button>' +
       '<button class="' + (VS.dur === 8 ? 'on' : '') + '" onclick="App.vsDur(8)">٨ ث</button></div>';
     h += '<div class="vs-lbl">خلفية الفيديو</div><div class="vs-seg">' +
-      '<button class="' + (VS.th !== 'day' ? 'on' : '') + '" onclick="App.vsTheme(\'night\')">ليلي</button>' +
-      '<button class="' + (VS.th === 'day' ? 'on' : '') + '" onclick="App.vsTheme(\'day\')">نهاري</button></div>';
+      '<button class="' + (VS.th === 'night' ? 'on' : '') + '" onclick="App.vsTheme(\'night\')">ليلي</button>' +
+      '<button class="' + (VS.th === 'day' ? 'on' : '') + '" onclick="App.vsTheme(\'day\')">نهاري</button>' +
+      '<button class="' + (VS.th === 'navy' ? 'on' : '') + '" onclick="App.vsTheme(\'navy\')">كحلي</button>' +
+      '<button class="' + (VS.th === 'ink' ? 'on' : '') + '" onclick="App.vsTheme(\'ink\')">فحمي</button></div>';
     h += '<button class="vs-go" onclick="App.vsMake()">معاينة واعمل الفيديو</button>';
     var e = vsEl(); e.innerHTML = h; e.classList.add('on');
     var b = document.getElementById('msbar'); if (b) b.classList.remove('on');
@@ -8215,7 +8377,7 @@
   App.msStart = V18.msStart; App.msTap = V18.msTap; App.msClear = V18.msClear;
   App.msVideo = V18.msVideo; App.msAudio = V18.msAudio;
   App.vsClose = V18.vsClose; App.vsRec = V18.vsRec; App.vsSize = V18.vsSize;
-  App.vsDur = V18.vsDur; App.vsMake = V18.vsMake;
+  App.vsDur = V18.vsDur; App.vsTheme = V18.vsTheme; App.vsMake = V18.vsMake;
 
   document.addEventListener('DOMContentLoaded', function () {
     try {
@@ -8767,8 +8929,16 @@
   /* draws everything that never moves, and returns the geometry the frames need */
   function vpBase(bc, W, H, d, seg, words, theme) {
     var ctx = bc.getContext('2d', { alpha: false });
+    /* v20.25: تجهيزات جاهزة — كل واحد لون خلفية مختلف، والباقي زي ما هو */
+    var PAL = {
+      night: ['#0b1713', '#1d3d33'],
+      day: ['#f6efdd', '#e8dcc0'],
+      navy: ['#08131f', '#16304d'],
+      ink: ['#080807', '#221b12']
+    };
+    var pal = PAL[theme] || PAL.night;
     var night = theme !== 'day';
-    var bg1 = night ? '#0b1713' : '#f6efdd', bg2 = night ? '#1d3d33' : '#e8dcc0';
+    var bg1 = pal[0], bg2 = pal[1];
     var ink = night ? '#F2E9D2' : '#1b1a14', gold = '#D8B463', gold2 = night ? '#C9A24A' : '#8A6D24';
     var quiet = night ? 'rgba(242,233,210,.62)' : 'rgba(27,26,20,.58)';
     var U = H / 1920;
@@ -8780,6 +8950,38 @@
     rg.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
 
+    /* v20.25: نقش إسلامي خفيف جداً في الخلفية + تعتيم على الأطراف.
+       الاتنين بيتعملوا مرة واحدة على الكانفس الثابت، مش على كل فريم. */
+    (function () {
+      var step = Math.round(132 * U), cx0, cy0;
+      ctx.save();
+      ctx.strokeStyle = night ? 'rgba(216,180,99,.055)' : 'rgba(150,116,38,.075)';
+      ctx.lineWidth = Math.max(1, 1.6 * U);
+      for (cy0 = step * 0.5; cy0 < H + step; cy0 += step) {
+        for (cx0 = step * 0.5; cx0 < W + step; cx0 += step) {
+          var r0 = step * 0.30;
+          ctx.strokeRect(cx0 - r0, cy0 - r0, r0 * 2, r0 * 2);
+          ctx.save();
+          ctx.translate(cx0, cy0); ctx.rotate(Math.PI / 4);
+          ctx.strokeRect(-r0, -r0, r0 * 2, r0 * 2);
+          ctx.restore();
+          ctx.beginPath();
+          ctx.arc(cx0, cy0, r0 * 1.34, 0, 7);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+      /* نور دافي ورا كتلة الآية: بيدي عمق للخلفية بدل ما تبقى مسطّحة */
+      var ag = ctx.createRadialGradient(W / 2, H * 0.46, 10, W / 2, H * 0.46, H * 0.30);
+      ag.addColorStop(0, night ? 'rgba(216,180,99,.11)' : 'rgba(255,250,228,.62)');
+      ag.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = ag; ctx.fillRect(0, 0, W, H);
+      var vg = ctx.createRadialGradient(W / 2, H * 0.46, H * 0.18, W / 2, H * 0.46, H * 0.78);
+      vg.addColorStop(0, 'rgba(0,0,0,0)');
+      vg.addColorStop(1, night ? 'rgba(0,0,0,.42)' : 'rgba(70,52,20,.20)');
+      ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+    })();
+
     var ins = Math.round(46 * U);
     ctx.strokeStyle = night ? 'rgba(216,180,99,.34)' : 'rgba(160,124,40,.40)';
     ctx.lineWidth = Math.max(1.2, 2.4 * U);
@@ -8788,6 +8990,29 @@
     ctx.lineWidth = Math.max(0.8, 1.2 * U);
     var ins2 = ins + Math.round(12 * U);
     ctx.strokeRect(ins2, ins2, W - ins2 * 2, H - ins2 * 2);
+
+    /* زخرفة الأركان: معيّن صغير وخطين قصيرين، بدل الإطار المستطيل الجاف */
+    (function () {
+      var cw = Math.round(34 * U), cw2 = Math.round(26 * U), pad = ins2 + Math.round(18 * U);
+      var pts = [[pad, pad, 1, 1], [W - pad, pad, -1, 1], [pad, H - pad, 1, -1], [W - pad, H - pad, -1, -1]], q;
+      ctx.save();
+      ctx.strokeStyle = night ? 'rgba(216,180,99,.55)' : 'rgba(160,124,40,.62)';
+      ctx.lineWidth = Math.max(1.2, 2.2 * U);
+      for (q = 0; q < pts.length; q++) {
+        var px0 = pts[q][0], py0 = pts[q][1], sx = pts[q][2], sy = pts[q][3];
+        ctx.beginPath();
+        ctx.moveTo(px0 + sx * cw, py0); ctx.lineTo(px0, py0); ctx.lineTo(px0, py0 + sy * cw);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(px0 + sx * cw2, py0 + sy * cw2);
+        ctx.lineTo(px0 + sx * (cw2 - 8 * U), py0 + sy * cw2);
+        ctx.lineTo(px0 + sx * cw2, py0 + sy * (cw2 - 8 * U));
+        ctx.closePath();
+        ctx.fillStyle = night ? 'rgba(216,180,99,.55)' : 'rgba(160,124,40,.62)';
+        ctx.fill();
+      }
+      ctx.restore();
+    })();
 
     /* the wordmark: small, at the top edge, never competing with the ayah */
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -8803,16 +9028,18 @@
 
     /* the ayah, sized to the frame */
     var boxW = W - VPST.pad * 2 - 40, boxH = H * 0.44, top = H * 0.26;
-    var fam = '"QuranCard","Amiri Quran","Quran Naskh",serif';
+    /* v20.26: خط المصحف نفسه (أميري قرآن) للفيديو. ووزنه ٤٠٠ لأن الخط مالوش وزن عريض،
+       والتخانة الصناعية بتشوّه الآية. */
+    var fam = '"Amiri Quran","Quran Naskh",serif';
     var lo = 24, hi = 150 * U + 40, best = lo, k, mid, lay = null, lh = 1;
     for (k = 0; k < 13; k++) {
       mid = (lo + hi) / 2;
-      ctx.font = '700 ' + mid.toFixed(1) + 'px ' + fam;
+      ctx.font = '400 ' + mid.toFixed(1) + 'px ' + fam;
       lay = vpWrap(ctx, words, boxW);
       lh = mid * 2.0;
       if (lay.widest <= boxW && lay.lines.length * lh <= boxH) { best = mid; lo = mid; } else { hi = mid; }
     }
-    ctx.font = '700 ' + best.toFixed(1) + 'px ' + fam;
+    ctx.font = '400 ' + best.toFixed(1) + 'px ' + fam;
     lay = vpWrap(ctx, words, boxW);
     var bal = vpBalance(ctx, words, boxW, lay.lines.length);
     if (bal && bal.length) lay = vpLines(words, bal, ctx);
@@ -8820,12 +9047,16 @@
     var blockH = lay.lines.length * lh;
     /* optically centred: equal air above the first line and below the last one,
        measured from the surah name down to the ring, not from a fixed box */
+    /* v20.25: الكتلة بتتوسّط المساحة بين اسم السورة وسطر القارئ فعلاً.
+       قبل كده كانت بتتحسب على صندوق ثابت فكانت بتطلع فوق وتسيب فراغ كبير تحت. */
     var areaTop = ins + Math.round(250 * U) + Math.round(78 * U);
-    var areaBot = top + boxH + Math.round(70 * U) - Math.round(38 * U) - Math.round(56 * U);
+    var areaBot = H - Math.round(232 * U) - Math.round(26 * U);
     var y0 = areaTop + Math.max(0, (areaBot - areaTop - blockH) / 2) + lh * 0.5;
 
     /* the ayah number in a thin ring, under the text */
-    var ny = top + boxH + Math.round(70 * U);
+    /* الرقم يلزق في آخر سطر بدل ما يبعد لتحت ويسيب فراغ كبير */
+    var ny = Math.min(areaBot - Math.round(46 * U),
+      y0 + (lay.lines.length - 1) * lh + lh * 0.5 + Math.round(62 * U));
     ctx.beginPath(); ctx.arc(W / 2, ny, Math.round(38 * U), 0, 7);
     ctx.strokeStyle = night ? 'rgba(216,180,99,.55)' : 'rgba(160,124,40,.55)';
     ctx.lineWidth = Math.max(1.2, 2.2 * U); ctx.stroke();
@@ -8842,29 +9073,47 @@
     ctx.lineWidth = Math.max(1.5, 3 * U);
     ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + pw, py); ctx.stroke();
 
+    /* v20.25: لون الكلمة المضاءة في النهاري أغمق، عشان تبان على الورق الفاتح */
     return { lay: lay, fs: best, lh: lh, y0: y0, px: px, pw: pw, py: py,
-      gold: gold, ink: ink, night: night, fam: fam, U: U };
+      gold: night ? gold : '#A0741A', ink: ink, night: night, fam: fam, U: U, bg1: bg1 };
   }
 
   /* one frame: the base, then the words, then the progress fill */
-  function vpFrame(ctx, base, geom, words, active, t, dur) {
+  /* v20.26: الكلام باهت في الأول. أول ما القارئ يقرأ الكلمة بتنوّر ذهبي وتفضل
+     منوّرة لحد آخر آية. الكلمة اللي بتتقرا دلوقتي بس بتكبر شوية وتلمع، عشان
+     العين تلحق مكان الصوت. التوقيت جاي من quran-align لكل كلمة، مش توزيع متساوي. */
+  function vpFrame(ctx, base, geom, words, active, t, dur, times, lt, fade) {
     ctx.drawImage(base, 0, 0);
     ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-    ctx.font = '700 ' + geom.fs.toFixed(1) + 'px ' + geom.fam;
+    ctx.font = '400 ' + geom.fs.toFixed(1) + 'px ' + geom.fam;
     var i, j;
     for (i = 0; i < geom.lay.lines.length; i++) {
       var ln = geom.lay.lines[i], rx = ctx.canvas.width / 2 + ln.w / 2, y = geom.y0 + i * geom.lh;
       for (j = 0; j < ln.items.length; j++) {
-        var it = ln.items[j], x = rx - it.x, on = it.i === active;
-        if (on) {
+        var it = ln.items[j], x = rx - it.x, idx = it.i;
+        var lit = (idx <= active);
+        if (lit) {
+          var st = (times && times[idx]) ? times[idx][0] : 0;
+          var age = Math.max(0, lt - st);
+          var a = Math.min(1, age / 240);
+          var cur = (idx === active);
           ctx.save();
-          ctx.shadowColor = 'rgba(216,180,99,.55)'; ctx.shadowBlur = 24 * geom.U;
           ctx.fillStyle = geom.gold;
-          ctx.fillText(words[it.i], x, y);
+          if (cur) {
+            ctx.shadowColor = geom.night ? 'rgba(216,180,99,.62)' : 'rgba(160,124,40,.42)';
+            ctx.shadowBlur = (14 + 14 * a) * geom.U;
+            var sc = 1 + 0.06 * (1 - a);
+            ctx.translate(x, y); ctx.scale(sc, sc); ctx.translate(-x, -y);
+          }
+          ctx.globalAlpha = 0.35 + 0.65 * a;
+          ctx.fillText(words[idx], x, y);
           ctx.restore();
+          ctx.globalAlpha = 1;
         } else {
+          ctx.globalAlpha = 0.26;
           ctx.fillStyle = geom.ink;
-          ctx.fillText(words[it.i], x, y);
+          ctx.fillText(words[idx], x, y);
+          ctx.globalAlpha = 1;
         }
       }
     }
@@ -8874,6 +9123,13 @@
       ctx.lineWidth = Math.max(1.5, 3 * geom.U);
       ctx.beginPath(); ctx.moveTo(geom.px + geom.pw, geom.py);
       ctx.lineTo(geom.px + geom.pw - geom.pw * pr, geom.py); ctx.stroke();
+    }
+    /* فيد إن في أول الفيديو وفيد أوت في آخره */
+    if (fade !== undefined && fade < 1) {
+      ctx.globalAlpha = 1 - Math.max(0, fade);
+      ctx.fillStyle = geom.bg1;
+      ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+      ctx.globalAlpha = 1;
     }
   }
 
@@ -9195,11 +9451,23 @@
     var W = 1080, H = (VS.size === '1:1' ? 1080 : 1920), FPS = 60;
     var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     var ctx = cv.getContext('2d', { alpha: false });
-    var seg = d.segs[0];
-    var words = [], i;
-    for (i = 0; i < seg.words.length; i++) words.push(seg.text.slice(seg.words[i][0], seg.words[i][1]));
-    var audioDur = seg.est ? 0 : (seg.words.length ? (seg.words[seg.words.length - 1][3] || 0) : 0);
-    var durMs = VS.dur ? VS.dur * 1000 : (audioDur || 6000);
+    /* v20.24: كل الآيات المختارة في فيديو واحد. قبل كده كان بياخد أول آية بس
+       والباقي يضيع، وده اللي المستخدم شافه. الخطة: مدة لكل آية، وبداية كل واحدة
+       في الخط الزمني الكلي، وبعدين فريمات مرة واحدة على الطول الكلي. */
+    var segs = d.segs.slice(0, 10);
+    var plan = [], i, totalMs = 0;
+    for (i = 0; i < segs.length; i++) {
+      var sg0 = segs[i], w0 = [], j0;
+      for (j0 = 0; j0 < sg0.words.length; j0++) w0.push(sg0.text.slice(sg0.words[j0][0], sg0.words[j0][1]));
+      var ad0 = sg0.est ? 0 : (sg0.words.length ? (sg0.words[sg0.words.length - 1][3] || 0) : 0);
+      var dm0 = VS.dur ? VS.dur * 1000 : (ad0 || 6000);
+      plan.push({ seg: sg0, words: w0, dur: dm0, off: totalMs });
+      totalMs += dm0;
+    }
+    if (!plan.length) return Promise.reject(new Error('no-seg'));
+    if (d.segs.length > plan.length) toast('أقصى عدد آيات في الفيديو ' + ar(plan.length));
+    var seg = plan[0].seg, words = plan[0].words;
+    var durMs = totalMs;
     var N = Math.max(2, Math.round(durMs / 1000 * FPS));
     var bs = document.getElementById('vpBusy'), bt = document.getElementById('vpBt'), bb = document.getElementById('vpBbar');
     if (bs) bs.classList.add('on');
@@ -9213,14 +9481,35 @@
     }
     var audioP;
     window.__vpStage = 'audio-pick';
+    /* v20.24: صوت كل آية في مكانه على الخط الزمني، مش صوت الآية الأولى مكرر */
+    function vpSilBuf(ms) {
+      var SR0 = 48000, OAC0 = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!OAC0) return Promise.resolve(null);
+      var oc0 = new OAC0(2, Math.max(1, Math.round(ms / 1000 * SR0)), SR0);
+      return oc0.startRendering().catch(function () { return null; });
+    }
     var audioReady = vpPickAudio().then(function (a) {
       AOPT = a;
       window.__vpAudio = a ? a.kind : 'none';
-      if (!seg.est && seg.audio) {
-        return v17pcm(seg.audio, 0, durMs).then(function (ab) { return v17encAudio(ab, AOPT); })
-          .catch(function () { return vpSilence(durMs); });
-      }
-      return vpSilence(durMs);
+      var jobs = plan.map(function (pp) {
+        if (!pp.seg.est && pp.seg.audio) return v17pcm(pp.seg.audio, 0, pp.dur).catch(function () { return null; });
+        return vpSilBuf(pp.dur);
+      });
+      return Promise.all(jobs).then(function (bufs) {
+        var SR1 = 48000, OAC1 = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        if (!OAC1) return null;
+        var oc1 = new OAC1(2, Math.max(1, Math.round(durMs / 1000 * SR1)), SR1);
+        var k1;
+        for (k1 = 0; k1 < bufs.length; k1++) {
+          if (!bufs[k1]) continue;
+          var s1 = oc1.createBufferSource();
+          s1.buffer = bufs[k1];
+          s1.connect(oc1.destination);
+          s1.start(plan[k1].off / 1000);
+        }
+        return oc1.startRendering();
+      }).then(function (ab1) { return ab1 ? v17encAudio(ab1, AOPT) : null; })
+        .catch(function () { return vpSilence(durMs); });
     });
     audioP = audioReady;
     window.__vpStage = 'font';
@@ -9228,20 +9517,36 @@
       window.__vpStage = 'encode:' + (vc && vc.codec);
       if (!vc) throw new Error('no-codec');
       window.__vpContainer = vc.mp4 ? 'mp4' : 'webm';
-      var base = document.createElement('canvas'); base.width = W; base.height = H;
-      var geom = vpBase(base, W, H, d, seg, words, d.theme);
+      /* v20.24: خلفية وكادر لكل آية، لأن الكارت بيحمل نص الآية نفسها */
+      var bases = [], geoms = [], timesArr = [], k2;
+      for (k2 = 0; k2 < plan.length; k2++) {
+        var bc2 = document.createElement('canvas'); bc2.width = W; bc2.height = H;
+        bases.push(bc2);
+        geoms.push(vpBase(bc2, W, H, d, plan[k2].seg, plan[k2].words, d.theme));
+        timesArr.push(vpTimes(plan[k2].seg, plan[k2].dur));
+      }
+      var base = bases[0], geom = geoms[0];
       /* when quran-align has no timings for this reciter the words carry -1, and the
          poster would sit still. Spread the duration across the words instead, the same
          way the preview player does, so the highlight always walks. */
-      var times = vpTimes(seg, durMs);
+      var times = timesArr[0];
       var prog = 0;
       window.__vpFrames = N;
       return vpEncode(cv, ctx, N, FPS, function (n) {
-        var t = n * 1000 / FPS, active = -1, k;
-        for (k = 0; k < times.length; k++) {
-          if (times[k] && t >= times[k][0] && t < times[k][1]) { active = k; break; }
+        var t = n * 1000 / FPS, active = -1, k, kk = -1;
+        for (k = 0; k < plan.length; k++) {
+          if (t >= plan[k].off && t < plan[k].off + plan[k].dur) { kk = k; break; }
         }
-        vpFrame(ctx, base, geom, words, active, t, durMs);
+        if (kk < 0) kk = t < 0 ? 0 : plan.length - 1;
+        var pl = plan[kk], lt = Math.max(0, Math.min(pl.dur, t - pl.off)), tt = timesArr[kk];
+        for (k = 0; k < tt.length; k++) {
+          if (tt[k] && lt >= tt[k][0] && lt < tt[k][1]) { active = k; break; }
+        }
+        /* شريط التقدم بيقيس الفيديو كله، مش الآية الواحدة */
+        var fade = 1;
+        if (t < 420) fade = t / 420;
+        else if (t > durMs - 560) fade = Math.max(0, (durMs - t) / 560);
+        vpFrame(ctx, bases[kk], geoms[kk], pl.words, active, t, durMs, timesArr[kk], lt, fade);
         var p2 = n / N;
         if (p2 - prog > 0.05) { prog = p2; if (bb) bb.style.transform = 'scaleX(' + Math.max(0.02, p2).toFixed(2) + ')'; }
       }, vc).then(function (vf) {
@@ -9292,7 +9597,8 @@
           return new Promise(function (res2) {
             fr.onload = function () {
               var b64 = String(fr.result || '');
-              var nm = 'ayah-' + (MS.p || 0) + '-' + (MS.list[0] || 1) + '.' + ext;
+              var lst = MS.list.slice().sort(function (x, y) { return x - y; });
+              var nm = 'ayah-' + (MS.p || 0) + '-' + (lst[0] || 1) + (lst.length > 1 ? '-' + lst[lst.length - 1] : '') + '.' + ext;
               if (onlyBase64) { res2({ b64: b64, name: nm, bytes: blob.size, mime: mime }); return; }
               var nn = native();
               if (nn && nn.shareFileBase64) { try { nn.shareFileBase64(nm, b64, mime); toast('الفيديو جاهز للمشاركة'); res2({ ok: 1 }); return; } catch (e) {} }
@@ -9508,7 +9814,8 @@
       '<button class="btn btn-primary" onclick="App.remGo()">' + esc(o.gl) + '</button>' +
       '<button class="btn btn-ghost" onclick="App.remNext()">تذكير آخر</button>' +
       '<button class="btn btn-ghost rem-skip" onclick="App.remClose()">بعدين</button>' +
-      '</div></div>';
+      '</div>' +
+      '<button class="rem-off" onclick="App.remNever()">إيقاف التذكير</button></div>';
     e.classList.add('on');
     buzz(14);
     store('remAt', String(Date.now()));
@@ -9522,7 +9829,7 @@
       if (load('remOff', '0') === '1') return;
       var last = parseInt(load('remAt', '0'), 10) || 0;
       if (Date.now() - last < 3 * 3600 * 1000) return;
-      setTimeout(function () { if (!remBlocked()) remOpen(false); }, 1400);
+      setTimeout(function () { if (!remBlocked() && S.screen === 'home') remOpen(false); }, 1400);
     } catch (e) {}
   }
   var V19R = {
@@ -9531,6 +9838,7 @@
     remSabah: function () { remClose(); go('tasbih'); },
     remGo: function () { var o = RMO; remClose(); if (o && o.go) go(o.go); },
     remNext: function () { remOpen(true); },
+    remNever: function () { store('remOff', '1'); remClose(); toast('التذكير اتوقف خالص'); render(); },
     remOff: function () {
       var off = load('remOff', '0') === '1';
       store('remOff', off ? '0' : '1');
@@ -10265,6 +10573,7 @@
     if (!body) return;
     var page = null, nei = null, dragging = false, lock = null, dir = 1;
     var startX = 0, startY = 0, W = 1, H = 1, dx = 0, raf = 0, moved = 0;
+    var lastT = 0, lastX = 0, vel = 0;
     var COMMIT = 0.22;      /* نسبة العرض اللي تكفي للتقليب */
     var MAXV = 1.6;         /* أقصى سرعة تقليب */
 
@@ -10292,9 +10601,14 @@
       body.appendChild(el);
       return el;
     }
+    /* v20.25: الصفحة اللي جاية بتتقدّم أسرع من الصبع شوية، فالصفحة اللي في إيدك
+       بتعدّي فوقها ومعاها ظل خفيف على حرفها. النتيجة إحساس عمق بدل ما الاتنين
+       يتحركوا كتلة واحدة ملزوقة. الاثنين بيتقابلوا بالظبط عند لحظة الإفلات. */
     function paint() {
+      var p = Math.min(1, Math.abs(dx) / W);
+      var k = 1 - Math.pow(1 - p, 1.25);
       page.style.transform = 'translate3d(' + dx.toFixed(2) + 'px,0,0)';
-      if (nei) nei.style.transform = 'translate3d(' + (dx + dir * W).toFixed(2) + 'px,0,0)';
+      if (nei) nei.style.transform = 'translate3d(' + (dir * W * (1 - k)).toFixed(2) + 'px,0,0)';
     }
     function settle(to, done) {
       stopRaf();
@@ -10331,8 +10645,9 @@
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       var pg = e.target && e.target.closest ? e.target.closest('.mpage') : null;
       if (!pg) return;
-      page = pg; lock = null; dx = 0; moved = 0;
+      page = pg; lock = null; dx = 0; moved = 0; vel = 0;
       startX = e.clientX; startY = e.clientY;
+      lastX = e.clientX; lastT = performance.now();
       var r = page.getBoundingClientRect(); W = r.width || 1; H = r.height || 1;
       dragging = true;
       /* الإصبع ممكن يخرج بره العنصر أو الشاشة وقت السحب: نمسك المؤشر عشان ما نضيّعش الإفلات */
@@ -10354,6 +10669,10 @@
         page.style.willChange = 'transform';
         page.style.zIndex = '2';
       }
+      /* سرعة الصبع، عشان الرعشة السريعة تقلّب من غير ما تحتاج تقطع ربع الصفحة */
+      var nowT = performance.now(), dT = nowT - lastT;
+      if (dT > 0 && dT < 120) vel = (e.clientX - lastX) / dT;
+      lastX = e.clientX; lastT = nowT;
       dx = mx;
       var lim = W * 1.02;
       if (dx > lim) dx = lim;
@@ -10364,7 +10683,8 @@
 
     function end() {
       if (!dragging || !page) return;
-      var ok = lock === 'x' && Math.abs(dx) > W * COMMIT;
+      var fling = Math.abs(vel) > 0.45 && Math.abs(dx) > 24;
+      var ok = lock === 'x' && (Math.abs(dx) > W * COMMIT || fling);
       if (!ok) {
         var back = page;
         settle(0, function () { clear(); });
@@ -10374,7 +10694,11 @@
       settle(-d * W, function () {
         try { V20.hap('tap'); } catch (e) {}
         clear();
+        /* الصفحة الجديدة تظهر في مكانها على طول: الحركة خلصت بالفعل بالسحب،
+           فما ينفعش تتحرك تاني بحركة التقليب العادية (كانت دي اللي بتعمل رعشة) */
+        S.vkeep = 1;
         go(d);
+        S.vkeep = false;
       });
     }
     body.addEventListener('pointerup', end, { passive: true });
