@@ -482,6 +482,7 @@
       '" style="transition:stroke-dashoffset .7s cubic-bezier(.22,.61,.36,1)"/></svg>';
   }
   var ICONS = {
+    tap: '<path d="M12 2.2c-.9 0-1.6.7-1.6 1.6v6.4l-1.1-1.3c-.6-.7-1.6-.8-2.3-.2-.7.5-.8 1.5-.3 2.2l3.4 4.5c.5.7 1.3 1.1 2.2 1.1h3.9c1.5 0 2.7-1.2 2.7-2.7v-3.2c0-.9-.7-1.6-1.6-1.6-.4 0-.8.2-1.1.4V9c0-.9-.7-1.6-1.6-1.6-.4 0-.8.2-1.1.4V3.8c0-.9-.7-1.6-1.5-1.6z"/>',
     compass: '<path fill-rule="evenodd" d="M12 2a10 10 0 100 20 10 10 0 000-20zm0 2.2a7.8 7.8 0 110 15.6 7.8 7.8 0 010-15.6zM16.6 7.4l-2.2 6.2-6.2 2.2 2.2-6.2zM12 10.8a1.2 1.2 0 100 2.4 1.2 1.2 0 000-2.4z"/>',
     calendar: '<path fill-rule="evenodd" d="M7 2h2v2h6V2h2v2h3v18H4V4h3zM6 10v10h12V10zm0-4v2h12V6z"/>',
     search: '<path fill-rule="evenodd" d="M10.5 3a7.5 7.5 0 015.9 12.1l4.9 4.9-1.4 1.4-4.9-4.9A7.5 7.5 0 1110.5 3zm0 2a5.5 5.5 0 100 11 5.5 5.5 0 000-11z"/>',
@@ -887,9 +888,10 @@
     if (total > 1) {
       dock = '<div class="dock">' +
         '<button class="side" onclick="App.prev()" aria-label="السابق">' + icon('chevR', 20) + '</button>' +
-        '<div class="grow"><button class="counter' + (pr.c <= 0 ? ' done' : '') + '" onclick="App.tap()">' +
-        ringSVG(96, 96, 5, pr.c <= 0 ? 'var(--brand2)' : 'var(--gold)') +
-        '<div class="disc"><div class="num">' + (pr.c > 0 ? pr.c : '✓') + '</div>' +
+        '<div class="grow"><button class="counter' + (pr.c <= 0 ? ' done' : '') + '" onclick="App.tap()" aria-label="' + (pr.c > 0 ? 'اضغط للعد' : 'تم') + '">' +
+        ringSVG(52, 52, 3, pr.c <= 0 ? 'var(--brand2)' : 'var(--gold)') +
+        '<div class="disc">' +
+        '<div class="num">' + (pr.c > 0 ? pr.c : '✓') + '</div>' +
         '<div class="cap">' + (pr.c > 0 ? 'اضغط' : 'تم') + '</div></div></button></div>' +
         '<button class="side" onclick="App.next()" aria-label="التالي">' + icon('chevL', 20) + '</button></div>';
     } else {
@@ -935,7 +937,7 @@
       var r = ch.getBoundingClientRect(), s2 = getComputedStyle(ch);
       others += r.height + (parseFloat(s2.marginTop) || 0) + (parseFloat(s2.marginBottom) || 0);
     }
-    var avail = Math.max(40, inner - others - 6);
+    var avail = Math.max(40, inner - others - 14);
     var prevFlex = tx.style.flex;
     tx.style.flex = '0 0 auto';
     var lo = 1.24, hi = 1.9, best = lo, k, mid;
@@ -947,11 +949,31 @@
     tx.style.fontSize = best.toFixed(2) + 'rem';
     tx.style.flex = prevFlex || '';
     if (tx.scrollHeight > avail + 2) {
-      /* even 1.24rem is too much for this card: let the card take its natural height
-         and let the screen scroll it, rather than clipping the dhikr */
-      card.style.flex = '0 0 auto';
-      tx.style.flex = '0 0 auto';
-      sc.style.overflowY = 'auto';
+      /* v20.27: the first pass stopped at the 1.24rem floor, and the old fallback then
+         let the card grow past the visible area, so its own edge, the source line and
+         the note were cut at the fold and the dhikr looked broken. A second pass now
+         goes below the floor until the whole dhikr fits: nothing severed, nothing to
+         scroll, and the dock does not move. */
+      var lo2 = 0.82, hi2 = best, b2 = null;
+      for (k = 0; k < 8; k++) {
+        mid = (lo2 + hi2) / 2;
+        tx.style.fontSize = mid.toFixed(3) + 'rem';
+        if (tx.scrollHeight <= avail) { b2 = mid; lo2 = mid; } else { hi2 = mid; }
+      }
+      if (b2) {
+        tx.style.fontSize = b2.toFixed(2) + 'rem';
+        sc.style.overflowY = 'hidden';
+      } else {
+        /* still too long at the smallest size we will print: keep the card frame whole
+           and scroll the dhikr inside it rather than growing the card past the fold */
+        tx.style.fontSize = '0.82rem';
+        card.style.flex = '1 1 auto';
+        tx.style.flex = '0 1 auto';
+        tx.style.minHeight = '0';
+        tx.style.overflowY = 'auto';
+        tx.style.overscrollBehavior = 'contain';
+        sc.style.overflowY = 'hidden';
+      }
     }
   }
   function fitAdhkarSoon() {
