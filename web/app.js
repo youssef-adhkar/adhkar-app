@@ -2345,8 +2345,7 @@
       (ps.notif && ps.exact ? 'جاهز' : 'يحتاج إكمال') + '</span></div>' +
       '<div class="pstats">' + pill(ps.notif, 'الإشعارات') + pill(ps.exact, 'تنبيهات دقيقة') + pill(ps.fullscreen, 'شاشة كاملة') +
       pill(ps.battery, 'توفير الطاقة') + pill(ps.location, 'الموقع') + '</div>' +
-      '<div class="set-row"><div><div class="t">التحديثات</div><div class="d">النسخة الحالية ' + (updAr(updInfo().name) || '—') + '</div></div>' +
-      '<button class="btn btn-ghost" style="width:auto;padding:0 14px;height:36px;flex:0 0 auto" onclick="App.checkUpdatesNow()">تحقّق الآن</button></div>' +
+      updRowHTML() +
       '<div class="btn-row" style="margin-top:12px">' +
       '<button class="btn" onclick="App.openSetup()">شاشة الإعداد</button>' +
       '<button class="btn btn-ghost" onclick="App.testAdhan(2)">أذان تجريبي</button>' +
@@ -2456,7 +2455,20 @@
     h += '<div class="card"><div class="card-head"><h2>عن التطبيق</h2></div>' +
       '<div class="muted">Sakinah — الإصدار <span id="verTaps">' + (updAr(updInfo().name) || '') + '</span><br>أذكار الصباح والمساء والنوم وبعد الصلاة، مواقيت الصلاة لموقعك بدون إنترنت، ورد ١٥ صفحة يوميًا، وصفحة حفظ من جزء عمّ.<br><br>نصوص الأذكار من حصن المسلم. صفحات المصحف من مصحف المدينة (رواية حفص).</div></div>';
 
-    $('#main').innerHTML = '<div class="screen">' + h + '</div>';
+    $('#main').innerHTML = '<div class="screen">' + updTopCard() + h + '</div>';
+  }
+
+  /* v20.10: التحديث المعلّق بيبقى أول كارت في الإعدادات ومفتوح، مش مدفون جوه كارت مطوي.
+     ده كان سبب إنه ما لقاش زر التحديث أصلًا في v20.7. */
+  function updTopCard() {
+    var p = updPending(), cur = updInfo().code || 0;
+    if (!p || p.code <= cur) return '';
+    return '<div class="card upd-card"><div class="card-head"><h2>تحديث جاهز</h2><span class="chip-count">النسخة ' + esc(updAr(p.name)) + '</span></div>' +
+      '<div class="muted">النسخة اللي عندك ' + (updAr(updInfo().name) || '—') + '، والجديدة ' + esc(updAr(p.name)) + '. نزّلها وثبّتها وهتشتغل لوحدها.</div>' +
+      (p.tries > 0 ? '<div class="muted" style="margin-top:6px;color:var(--gold)">التثبيت لسه ما تمّ. لو النظام رفض، فعّل «تثبيت التطبيقات» وارجع هنا.</div>' : '') +
+      '<div class="btn-row" style="margin-top:10px">' +
+      '<button class="btn btn-primary" onclick="App.updOpen()">' + (p.tries > 0 ? 'نزّله تاني' : 'نزّل التحديث') + '</button>' +
+      (p.tries > 0 ? '<button class="btn btn-ghost" onclick="App.updRetry()">افتح المثبّت</button>' : '') + '</div></div>';
   }
 
   /* ---------------- backup / restore ---------------- */
@@ -9905,34 +9917,128 @@
     var d = document.getElementById('updSheet');
     if (d && d.parentNode) d.parentNode.removeChild(d);
   }
-  function updSheet(j) {
+  function updSheet(j, ready) {
+    /* يقبل شكل الرد من السيرفر وشكل السجل المحفوظ، عشان إعادة الفتح من السجل تفضل شغالة */
+    j = { versionCode: parseInt(j.versionCode != null ? j.versionCode : j.code, 10) || 0,
+      versionName: j.versionName != null ? j.versionName : (j.name || ''),
+      apkUrl: j.apkUrl != null ? j.apkUrl : (j.url || ''),
+      sha256: j.sha256 != null ? j.sha256 : (j.sha || ''),
+      notes: j.notes };
     updClose();
     var box = document.createElement('div');
     box.className = 'upd'; box.id = 'updSheet';
     var notes = String(j.notes == null ? '' : j.notes).replace(/[<>]/g, '');
+    var p = updPending();
+    var tries = (p && p.code === (parseInt(j.versionCode, 10) || 0)) ? (p.tries || 0) : 0;
+    var n0 = native();
+    var can = true;
+    try { can = n0 && n0.canInstallApk ? !!n0.canInstallApk() : true; } catch (e) {}
+    /* v20.10: لو حاول قبل كده، قول له إن المحاولة ما كمّلتش وافتح له الطريق تاني */
+    var retry = '';
+    if (tries > 0) {
+      retry = '<div class="upd-p" style="color:#e0b45e">المحاولة اللي فاتت ما كمّلتش. لو النظام رفض التثبيت، فعّل «تثبيت التطبيقات» وارجع، وهنكمّل من هنا.</div>';
+    }
     box.innerHTML =
       '<div class="upd-c">' +
-      '<div class="upd-h">تحديث جديد</div>' +
+      '<div class="upd-h">' + (ready ? 'التحديث لسه مستني' : 'تحديث جديد') + '</div>' +
       '<div class="upd-v">النسخة ' + esc(updAr(j.versionName)) + '</div>' +
       (notes ? '<div class="upd-n">' + notes.replace(/\n/g, '<br>') + '</div>' : '') +
+      retry +
       '<div class="upd-bar"><i id="updBar"></i></div>' +
       '<div class="upd-p" id="updP"></div>' +
-      '<button class="btn btn-primary btn-wide" id="updGo">نزّل التحديث</button>' +
+      (can && tries > 0 ? '<button class="btn btn-primary btn-wide" id="updInst">افتح المثبّت</button>' : '') +
+      '<button class="btn ' + (can && tries > 0 ? 'btn-ghost' : 'btn-primary') + ' btn-wide" id="updGo"' + (can && tries > 0 ? ' style="margin-top:8px"' : '') + '>' + (tries > 0 ? 'نزّله تاني' : 'نزّل التحديث') + '</button>' +
+      (can ? '' : '<button class="btn btn-ghost btn-wide" id="updPerm" style="margin-top:8px">السماح بالتثبيت</button>') +
       '<button class="btn btn-ghost btn-wide" id="updLater" style="margin-top:8px">لاحقًا</button>' +
       '</div>';
     document.body.appendChild(box);
     var go = document.getElementById('updGo'), later = document.getElementById('updLater');
+    var inst = document.getElementById('updInst'), perm = document.getElementById('updPerm');
     var bar = document.getElementById('updBar'), lab = document.getElementById('updP');
-    if (later) later.onclick = updClose;
+    if (later) later.onclick = function () { UPD_DISMISSED = true; updClose(); };
+    if (perm) perm.onclick = function () {
+      var n = native();
+      if (lab) lab.textContent = 'فعّل «تثبيت التطبيقات» للتطبيق ده، وبعدين ارجع هنا.';
+      try { n.openInstallSettings(); } catch (e) {}
+    };
+    if (inst) inst.onclick = function () {
+      var n = native();
+      if (lab) lab.textContent = 'بنفتح المثبّت…';
+      try { n.installUpdate(); } catch (e) { toast('تعذّر فتح المثبّت'); }
+    };
     box.addEventListener('click', function (e) { if (e.target === box) updClose(); });
     if (go) go.onclick = function () {
       var n = native();
       go.disabled = true; go.textContent = 'بنزّل…';
       if (bar) bar.style.width = '2%';
       if (lab) lab.textContent = 'بنزّل النسخة الجديدة…';
+      try { updSetPending(j, tries + 1); } catch (e) {}
       if (n && n.downloadUpdate) { try { n.downloadUpdate(String(j.apkUrl || ''), String(j.sha256 || '')); } catch (e) {} }
     };
   }
+
+  /* ================= v20.10: التحديث المعلّق مايسكتش =================
+     كان العيب إن التطبيق بيسجّل إنه عرض التحديث قبل ما يتثبّت فعلاً، فلو رجع من
+     شاشة إذن التثبيت مابيلاقيش التحديث تاني. دلوقتي بنسجّل «تحديث معلّق» بالنسخة
+     والرابط والبصمة، وبنعرضه كل مرة يفتح التطبيق أو يرجع من الخلفية لحد ما النسخة
+     المثبتة تبقى هي نفسها. */
+  var UPD_KEY = 'updPending';
+  var UPD_DISMISSED = false;   /* «لاحقًا» = سكوت للجلسة دي بس، مش ٢٤ ساعة */
+  function updPending() {
+    try { var o = JSON.parse(load(UPD_KEY, '')); return (o && o.code) ? o : null; } catch (e) { return null; }
+  }
+  function updSetPending(j, tries) {
+    var old = updPending(), code = parseInt(j.versionCode, 10) || 0;
+    var o = { code: code, name: String(j.versionName || ''), url: String(j.apkUrl || ''),
+      sha: String(j.sha256 || '').toLowerCase(), at: Date.now(),
+      tries: (tries != null ? tries : (old && old.code === code ? (old.tries || 0) : 0)) };
+    store(UPD_KEY, JSON.stringify(o));
+    updRepaint();
+    return o;
+  }
+  function updClearPending() { store(UPD_KEY, ''); updRepaint(); }
+  function updRepaint() { try { if (S.screen === 'settings') renderSettings(); } catch (e) {} }
+  function updRowHTML() {
+    var cur = updAr(updInfo().name) || '—', p = updPending();
+    if (p && p.code > (updInfo().code || 0)) {
+      return '<div class="set-row"><div><div class="t">تحديث متاح</div><div class="d">النسخة الحالية ' + cur +
+        ' · الجديدة ' + esc(updAr(p.name)) + '</div></div>' +
+        '<button class="btn btn-primary" style="width:auto;padding:0 14px;height:36px;flex:0 0 auto" onclick="App.updOpen()">حدّث الآن</button></div>';
+    }
+    return '<div class="set-row"><div><div class="t">التحديثات</div><div class="d">النسخة الحالية ' + cur + '</div></div>' +
+      '<button class="btn btn-ghost" style="width:auto;padding:0 14px;height:36px;flex:0 0 auto" onclick="App.checkUpdatesNow()">تحقّق الآن</button></div>';
+  }
+  App.updOpen = function () {
+    var p = updPending();
+    if (!p) { App.checkUpdatesNow(); return; }
+    updSheet(p, true);
+  };
+  /* بعد ما النظام يرفض التثبيت: لو الإذن بقى موجود افتح المثبّت، وإلا افتح الإعدادات */
+  App.updRetry = function () {
+    var n = native(), p = updPending();
+    if (!p) { App.checkUpdatesNow(); return; }
+    var can = true;
+    try { can = n && n.canInstallApk ? !!n.canInstallApk() : true; } catch (e) {}
+    if (!can) {
+      toast('التطبيق مش مسموح له بالتثبيت. فعّل «تثبيت التطبيقات» في الإعدادات اللي هتفتح، وبعدين ارجع للتطبيق.');
+      try { n.openInstallSettings(); } catch (e) {}
+      return;
+    }
+    updSheet(p, true);
+  };
+  function updResume() {
+    var p = updPending();
+    if (!p) return;
+    if (p.code <= (updInfo().code || 0)) { updClearPending(); updClose(); return; }
+    if (UPD_DISMISSED) return;          /* سابه بنفسه دلوقتي: الكارت فوق في الإعدادات موجود */
+    if (document.getElementById('updSheet')) return;
+    updSheet(p, true);
+  }
+  try {
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(updResume, 500); });
+    window.addEventListener('focus', function () { setTimeout(updResume, 500); });
+    window.addEventListener('pageshow', function () { setTimeout(updResume, 500); });
+  } catch (e) {}
 
   App.updatePayload = function (raw) {
     window.__updAnswered = true;
@@ -9943,17 +10049,12 @@
       var sha = String(j.sha256 || '').toLowerCase();
       if (!/^[0-9a-f]{64}$/.test(sha)) return;          /* no valid hash: never offer it */
       var cur = updInfo().code || 0;
-      if (code <= cur) return;
-      var force = window.__updForce === true;
+      if (code <= cur) { updClearPending(); updClose(); return; }   /* already installed: nothing is pending */
       window.__updForce = false;
-      if (!force) {
-        var seen = parseInt(load('updSeen', '0'), 10) || 0;
-        if (seen >= code) return;
-        var last = parseInt(load('updLast', '0'), 10) || 0;
-        if (Date.now() - last < 86400000) return;
-      }
-      store('updSeen', String(code));
-      store('updLast', String(Date.now()));
+      /* v20.10: no "already offered" flag and no once-a-day throttle. The offer is kept
+         until the installed version actually catches up, so a trip to the install-permission
+         screen and back cannot lose it. */
+      updSetPending(j);
       updSheet(j);
     } catch (e) {}
   };
@@ -9972,15 +10073,21 @@
     if (r === 1) {
       var can = true;
       try { can = n && n.canInstallApk ? !!n.canInstallApk() : true; } catch (e) {}
-      if (lab) lab.textContent = can ? 'خلص التحميل، افتح المثبّت وكمّل.' : 'يلزم السماح للتطبيق بتثبيت التطبيقات. ستُفتح الإعدادات.';
+      if (!can) {
+        /* الإذن مش موجود: مانبعتش طلب تثبيت هيرتد، بنقولها له صريح ونسيبه يسمح ويرجع */
+        if (lab) lab.textContent = 'نزّلنا الملف، بس التطبيق مش مسموح له بالتثبيت. دوس «السماح بالتثبيت» وفعّلها، وبعدين ارجع.';
+        if (go) { go.disabled = false; go.textContent = 'حاول مرة أخرى'; go.onclick = function () { App.updRetry(); }; }
+        return;
+      }
+      if (lab) lab.textContent = 'خلص التحميل، افتح المثبّت وكمّل.';
       if (go) { go.disabled = false; go.textContent = 'افتح المثبّت'; go.onclick = function () { try { n.installUpdate(); } catch (e) {} }; }
       try { n.installUpdate(); } catch (e) {}
     } else if (r === -2) {
-      if (lab) lab.textContent = 'الملف الذي نُزّل لا يطابق بصمة التحقق، لذلك لن يُثبَّت.';
-      if (go) { go.disabled = false; go.textContent = 'حاول مرة أخرى'; }
+      if (lab) lab.textContent = 'الملف اللي نزّلناه مش مطابق لبصمة التحقق، فمش هيتثبّت. جرّب تنزّله تاني.';
+      if (go) { go.disabled = false; go.textContent = 'حاول مرة أخرى'; go.onclick = function () { App.updRetry(); }; }
     } else {
-      if (lab) lab.textContent = 'التحميل ما كملش. حاول مرة أخرى بعدين.';
-      if (go) { go.disabled = false; go.textContent = 'حاول مرة أخرى'; }
+      if (lab) lab.textContent = 'التحميل ما كمّلش. جرّب تاني، ولو النت ضعيف استنى شوية وارجع.';
+      if (go) { go.disabled = false; go.textContent = 'حاول مرة أخرى'; go.onclick = function () { App.updRetry(); }; }
     }
   };
 
@@ -10014,12 +10121,16 @@
   App.updateInstallBlocked = function (why) {
     var lab = document.getElementById('updP'), go = document.getElementById('updGo');
     var msg = why === 'perm'
-      ? 'التطبيق غير مسموح له بالتثبيت. ستُفتح الإعدادات، فعّل «تثبيت التطبيقات من مصادر غير معروفة» ثم ارجع.'
+      ? 'التطبيق مش مسموح له بالتثبيت. هنفتح لك الإعدادات، فعّل «تثبيت التطبيقات» للتطبيق ده وارجع.'
       : (why === 'nofile' ? 'ملف التحديث غير موجود. نزّله مرة أخرى.' : 'تعذّر فتح المثبّت. افتح الملف من مجلد التنزيلات.');
     if (lab) lab.textContent = msg;
-    if (go) { go.disabled = false; go.textContent = 'حاول مرة أخرى'; go.onclick = function () { var n = native(); try { n.downloadUpdate; } catch (e) {} }; }
+    if (go) { go.disabled = false; go.textContent = 'حاول مرة أخرى'; go.onclick = function () { App.updRetry(); }; }
     toast(msg);
+    if (why === 'perm') { try { native().openInstallSettings(); } catch (e) {} }
   };
+
+  /* v20.10: أول ما التطبيق يفتح، لو فيه تحديث معلّق اظهره قبل أي شبكة */
+  setTimeout(function () { try { updResume(); } catch (e) {} }, 2200);
 
   /* deferred: never on the startup path */
   setTimeout(function () {
