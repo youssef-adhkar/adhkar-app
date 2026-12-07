@@ -9778,9 +9778,22 @@
         var lit = (idx <= active);
         if (lit) {
           var st = (times && times[idx]) ? times[idx][0] : 0;
+          var en = (times && times[idx] && times[idx][1] > st) ? times[idx][1] : st;
           var age = Math.max(0, lt - st);
           var a = Math.min(1, age / 240);
           var cur = (idx === active);
+          /* v20.28: الكلمة الحالية تتكشف حرف بحرف من أولها (يمينها) لآخرها، مش بتنوّر
+             مرة واحدة. القص من حافة الكلمة اليمين ناحية الشمال عشان الحروف المتصلة
+             تفضل متصلة. الحرف مش بينفصل، اللي بيتغيّر هو مدى الظهور. */
+          var frac = 1;
+          if (cur && en > st) frac = Math.max(0, Math.min(1, (lt - st) / (en - st)));
+          if (cur && frac < 1) {
+            ctx.save();
+            ctx.globalAlpha = 0.26;
+            ctx.fillStyle = geom.ink;
+            ctx.fillText(words[idx], x, y);
+            ctx.restore();
+          }
           ctx.save();
           ctx.fillStyle = geom.gold;
           if (cur) {
@@ -9788,6 +9801,12 @@
             ctx.shadowBlur = (14 + 14 * a) * geom.U;
             var sc = 1 + 0.06 * (1 - a);
             ctx.translate(x, y); ctx.scale(sc, sc); ctx.translate(-x, -y);
+            if (frac < 1) {
+              var ww = ctx.measureText(words[idx]).width;
+              ctx.beginPath();
+              ctx.rect(x - ww * frac - 8, y - geom.fs * 1.25, ww * frac + 10, geom.fs * 2.4);
+              ctx.clip();
+            }
           }
           ctx.globalAlpha = 0.35 + 0.65 * a;
           ctx.fillText(words[idx], x, y);
