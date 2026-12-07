@@ -1965,3 +1965,13 @@ html[data-skin="ramadan"] .mpage.txt{background:linear-gradient(180deg,#0F1A14,#
 html[data-skin="ramadan"] .mtext,html[data-skin="ramadan"] .bsm{color:#EFE6CE}
 html[data-skin="ramadan"] .sbanner span{color:#F8E2A8}
 html[data-skin="ramadan"] .vbody .mpage img{filter:sepia(.42) brightness(.60) contrast(1.04) saturate(.85)}
+
+/* v20.32: شريط التنقل مش شفاف. كان ٨٦٪ شفافية + blur، فنص الشاشة اللي تحته
+   كان بيبان من وراه ويطلع نص فوق نص. */
+.nav{
+  background:var(--surface);
+  -webkit-backdrop-filter:none; backdrop-filter:none;
+  border-color:var(--line);
+}
+/* مساحة تحت المحتوى تسدّ الشريط والتنبيه اللي فوقه، عشان آخر سطر ما يتغطاش */
+#main .screen{padding-bottom:152px}
