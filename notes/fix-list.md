@@ -1,0 +1,29 @@
+# Fix list — this stretch (2026-12-07)
+
+One line per change, with its commit. Everything below is on main.
+
+| commit | what changed | proof |
+|---|---|---|
+| 8008604 | mushaf page follows the finger; commits at 22% of the width or a real fling | touch swipe 220px: page ٥ → ٤ |
+| df4d893 | Friday and Ramadan colour palettes as data-skin | renders |
+| 2c03614 | season home cards (Friday: Kahf + six sunnas; Ramadan: countdown, suhoor/iftar, fast/tarawih/qiyam, khatma bar) + Ramadan mushaf paper | renders |
+| 28fe51b | opaque nav, 152px bottom padding | renders |
+| 398ba58 | countdown ticks with the prayer clock in Arabic digits | test pins it to the printed iftar, exact 0s |
+| 0c21b87 | seasons follow the calendar; fixed hijriParts() which could never match Arabic-Indic digits | test/season-auto.js |
+| 645cf91 | season layer moved to its own stylesheet loaded last | — |
+| 7ab4772 | Ramadan decoration layer: stars, lanterns, crescent, gold accents; contrast 34 → 0 failing of 219 checked | pixel pass on 5 screens |
+| a855185 | real lantern shape: ring, cap, ribbed body, base, finial; clear of the header buttons | 2x header crops |
+| 1da9d14 | lanterns moved off the theme/search buttons, lit glass, glow; last contrast failure (counter label) closed | 219 checked, 0 failing |
+| 227d5bd | season switch removed from settings entirely (season is automatic); launch animation on existing elements | cold start 152 → 148 ms median, no added time |
+| c858032 | normalised search text cached per record, built in idle (166 ms off the main path) | — |
+| f2a48df | sunnah screen: Arabic digits in the search placeholder, tab chips wrap instead of being cut, readable inputs in the Ramadan skin, dark label on the selected gold chip | renders |
+| 151fede | search renders 20 cards not 60, asks the index for 240 ids not 3000 | keystroke→results: الله 637 → 352 ms; الصبر 386 → 350 |
+
+## Still open
+- Chip contrast after the latest CSS: owed, with a method that does not rely on pixel-mode sampling.
+- Twelve hijri months of content, each item with its source and grading shown in the app.
+- Encyclopedia schema: who-said-it as a field, other scholars' sayings, المتفق عليه only from a named source, the «عرض» sheet, then the bulk run.
+- Search still ~170 ms inside the index per query (on top of the 180 ms debounce).
+
+## Device-only, unverified
+Multi-ayah video export, share-as-hadith image, surah download. The native side is decompiled bytecode, so a native fault cannot be fixed in this tree.
