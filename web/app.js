@@ -8401,7 +8401,14 @@
 
   /* v20.17: الموسوعة — نصوص منقولة بنصها، بمصدرها وتاريخها ورابطها */
   var MW = { q: '', cat: 'الكل', lim: 12 };
-  function mwAll() { return window.MAWSUAH || []; }
+  function mwAll() {
+    var L = window.MAWSUAH || [], X = window.MAWSUAH_EXTRA || {}, i, x;
+    if (!L._merged) {
+      for (i = 0; i < L.length; i++) { x = X[i]; if (!x) continue; if (x.others && !L[i].others) L[i].others = x.others; if (x.mf && !L[i].mf) L[i].mf = x.mf; }
+      try { L._merged = 1; } catch (e) {}
+    }
+    return L;
+  }
   function mwCats() {
     var L = mwAll(), out = ['الكل'], i;
     for (i = 0; i < L.length; i++) if (out.indexOf(L[i].k) < 0) out.push(L[i].k);
