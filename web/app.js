@@ -889,7 +889,6 @@
       dock = '<div class="dock">' +
         '<button class="side" onclick="App.prev()" aria-label="السابق">' + icon('chevR', 20) + '</button>' +
         '<div class="grow"><button class="counter' + (pr.c <= 0 ? ' done' : '') + '" onclick="App.tap()" aria-label="' + (pr.c > 0 ? 'اضغط للعد' : 'تم') + '">' +
-        ringSVG(52, 52, 3, pr.c <= 0 ? 'var(--brand2)' : 'var(--gold)') +
         '<div class="disc">' +
         '<div class="num">' + (pr.c > 0 ? pr.c : '✓') + '</div>' +
         '<div class="cap">' + (pr.c > 0 ? 'اضغط' : 'تم') + '</div></div></button></div>' +
