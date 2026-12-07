@@ -8076,6 +8076,7 @@
       try {
         if (document.fonts && document.fonts.load) {
           var jobs = ['400 132px "Amiri Quran"', '700 132px "QuranCard"', '700 132px "Quran Naskh"', '800 52px "Cairo"'];
+          try { jobs.push('400 40px ' + (vpFamOf(VS.font) || '"Amiri Quran"')); } catch (e) {}
           var left = jobs.length;
           function tick() { if (--left <= 0) fin(); }
           jobs.forEach(function (f) {
@@ -8898,7 +8899,15 @@
 
   /* ================= v18: تحديد آيات + مشاركة فيديو ================= */
   var MS = { on: false, p: 0, list: [] };
-  var VS = { rec: '', size: '9:16', dur: 0, th: 'night' };
+  var VS = { rec: '', size: '9:16', dur: 0, th: 'night', font: '' };
+  /* v20.28: خط الآية في الفيديو بقى اختيار، وكل الخطوط دي محمّلة من ملفات التطبيق. */
+  var VFONTS = [['', 'خط المصحف'], ['naskh', 'نسخ'], ['amiri', 'أميري'], ['ruqaa', 'رقعة']];
+  function vpFamOf(id) {
+    if (id === 'naskh') return '"Quran Naskh","Amiri Quran",serif';
+    if (id === 'amiri') return '"Amiri","Amiri Quran",serif';
+    if (id === 'ruqaa') return '"V20 Display","Amiri Quran",serif';
+    return '';
+  }
   function vsRec() {
     var r = null;
     for (var i = 0; i < RECS.length; i++) if (RECS[i].id === VS.rec && RECS[i].ea) r = RECS[i];
@@ -8988,6 +8997,11 @@
     /* v20.31: سبع تخصصات، كل واحد شكل مش لون */
     var THS = [['night', 'ليلي'], ['day', 'نهاري'], ['navy', 'كحلي'], ['ink', 'فحمي'],
       ['mushaf', 'مصحفي'], ['stone', 'حجري'], ['dusk', 'شفق']];
+    h += '<div class="vs-lbl">خط الآية</div><div class="vs-seg vs-fn">';
+    for (var fz = 0; fz < VFONTS.length; fz++) {
+      h += '<button class="' + (VS.font === VFONTS[fz][0] ? 'on' : '') + '" onclick="App.vsFont(\'' + VFONTS[fz][0] + '\')">' + VFONTS[fz][1] + '</button>';
+    }
+    h += '</div>';
     h += '<div class="vs-lbl">خلفية الفيديو</div><div class="vs-seg vs-th">';
     for (var ti = 0; ti < THS.length; ti++) {
       h += '<button class="' + (VS.th === THS[ti][0] ? 'on' : '') + '" onclick="App.vsTheme(\'' + THS[ti][0] + '\')">' + THS[ti][1] + '</button>';
@@ -9005,6 +9019,7 @@
   V18.vsSize = function (sz) { VS.size = sz; V18.msVideo(); };
   V18.vsDur = function (d) { VS.dur = d; V18.msVideo(); };
   V18.vsTheme = function (t) { VS.th = t; V18.msVideo(); };
+  V18.vsFont = function (f) { VS.font = f || ''; V18.msVideo(); };
   V18.vsMake = function () {
     var l = MS.list.slice().sort(function (x, y) { return x - y; });
     if (!l.length) { toast('اختر آية الأول'); return; }
@@ -9712,7 +9727,7 @@
     var boxW = W - VPST.pad * 2 - 40, boxH = H * 0.44, top = H * 0.26;
     /* v20.26: خط المصحف نفسه (أميري قرآن) للفيديو. ووزنه ٤٠٠ لأن الخط مالوش وزن عريض،
        والتخانة الصناعية بتشوّه الآية. */
-    var fam = famP;
+    var fam = vpFamOf(VS.font) || famP;
     var lo = 24, hi = 150 * U + 40, best = lo, k, mid, lay = null, lh = 1;
     for (k = 0; k < 13; k++) {
       mid = (lo + hi) / 2;
