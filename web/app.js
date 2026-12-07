@@ -10445,6 +10445,7 @@
     }
     function tick(name) {
       var s = SC[name], t0 = Date.now(), x;
+      if (!s || !s.src) return; /* guard: a late batch must not run after the index closed */
       while (s.at < s.src.length && Date.now() - t0 < 10) {
         x = s.src[s.at];
         var n = s.norm(x), tk = tok(n), seen = tk.length ? Object.create(null) : null;
