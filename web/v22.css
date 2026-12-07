@@ -578,3 +578,9 @@ html[data-theme="night"]:not([data-skin="ramadan"]) .nav button.on{ box-shadow:i
 .mwb-tag{display:inline-block;font-size:.7rem;border:1px solid var(--line);border-radius:999px;padding:1px 9px;margin-top:6px;color:var(--ink3)}
 .mwb-tag.on{color:var(--brand);border-color:rgba(233,203,123,.5)}
 .mwb-flash{box-shadow:0 0 0 2px var(--gold)}
+
+/* v20.27: the nav bar is reserved on #main .screen with an !important rule whose
+   id selector outranks .screen.adh-screen, so the adhkar screen kept a 152px
+   padding-bottom it never uses: that is the empty band under the dock, and it
+   squeezed the card until it clipped. Match the specificity here. */
+#main .screen.adh-screen{padding-bottom:0!important}
