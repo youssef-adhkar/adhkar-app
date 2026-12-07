@@ -8546,6 +8546,11 @@
         return;
       }
       if (Math.abs(dx) < Math.abs(dy) * 1.2) return;
+      /* v20.31: مسار السحب بيقلّب الصفحة بنفسه وبيخلّيها تتبع الإصبع. لو اشتغل
+         في نفس الليلة، ما ينفعش التقليب القديم (٤٠ بكسل) يقلّب كمان، وإلا الصفحة
+         تقلب مرتين أو تقلب قبل ما الإصبع يوصل. */
+      var lastDrag = Number((document.documentElement.dataset || {}).mpdrag || 0);
+      if (Date.now() - lastDrag < 500) return;
       /* mushaf order is right to left: dragging right brings the next page */
       if (dx > 0) vStep(1); else vStep(-1);
     }, { passive: true });
@@ -10765,7 +10770,11 @@
 
     function end() {
       if (!dragging || !page) return;
-      var fling = Math.abs(vel) > 0.45 && Math.abs(dx) > 24;
+      try { document.documentElement.dataset.mpdrag = String(Date.now()); } catch (e0) {}
+      /* v20.31: كان أي رعشة سريعة ٢٤ بكسل بتقلّب الصفحة، وده اللي المستخدم حسّه
+         «بيقلب من أول سحب». الرعشة لازم تكون مسافة محسوسة وسرعة أعلى، وغير كده
+         الصفحة ترجع مكانها زي ما الإصبع سابها. */
+      var fling = Math.abs(vel) > 0.60 && Math.abs(dx) > W * 0.14;
       var ok = lock === 'x' && (Math.abs(dx) > W * COMMIT || fling);
       if (!ok) {
         var back = page;
