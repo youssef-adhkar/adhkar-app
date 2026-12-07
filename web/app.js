@@ -10038,17 +10038,27 @@
       next();
     });
   }
-  function vpPickAudio() {
+  /* v20.27: the audio is chosen knowing which container we are heading for. AAC only
+     exists for mp4, so a webview that cannot encode H.264 must not be handed AAC either:
+     the webm muxer would write an opus track full of AAC samples. */
+  function vpCanAvc(W, H) {
+    if (!window.VideoEncoder) return Promise.resolve(false);
+    return VideoEncoder.isConfigSupported({ codec: 'avc1.640028', width: W, height: H, bitrate: 6000000, framerate: 60 })
+      .then(function (s) { return !!(s && s.supported); })
+      .catch(function () { return false; });
+  }
+  function vpPickAudio(forceOpus) {
     if (!window.AudioEncoder) return Promise.resolve(null);
+    function opus() {
+      return AudioEncoder.isConfigSupported({ codec: 'opus', sampleRate: 48000, numberOfChannels: 2, bitrate: 64000 })
+        .then(function (s) { return (s && s.supported) ? { codec: 'opus', kind: 'opus', delta: 960 } : null; })
+        .catch(function () { return null; });
+    }
+    if (forceOpus) return opus();
     return AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 96000 })
       .then(function (s) { return (s && s.supported) ? { codec: 'mp4a.40.2', kind: 'aac', delta: 1024 } : null; })
       .catch(function () { return null; })
-      .then(function (r) {
-        if (r) return r;
-        return AudioEncoder.isConfigSupported({ codec: 'opus', sampleRate: 48000, numberOfChannels: 2, bitrate: 64000 })
-          .then(function (s) { return (s && s.supported) ? { codec: 'opus', kind: 'opus', delta: 960 } : null; })
-          .catch(function () { return null; });
-      });
+      .then(function (r) { return r || opus(); });
   }
 
   /* Annex B (00 00 01 start codes) to length-prefixed samples, collecting SPS/PPS into an avcC */
@@ -10176,7 +10186,10 @@
       var oc0 = new OAC0(2, Math.max(1, Math.round(ms / 1000 * SR0)), SR0);
       return oc0.startRendering().catch(function () { return null; });
     }
-    var audioReady = vpPickAudio().then(function (a) {
+    var audioReady = vpCanAvc(W, H).then(function (avcOk) {
+      window.__vpAvc = !!avcOk;
+      return vpPickAudio(!avcOk);
+    }).then(function (a) {
       AOPT = a;
       window.__vpAudio = a ? a.kind : 'none';
       var jobs = plan.map(function (pp) {
