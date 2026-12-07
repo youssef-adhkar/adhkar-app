@@ -8375,11 +8375,14 @@
       '<button class="' + (VS.dur === 3 ? 'on' : '') + '" onclick="App.vsDur(3)">٣ ث</button>' +
       '<button class="' + (VS.dur === 5 ? 'on' : '') + '" onclick="App.vsDur(5)">٥ ث</button>' +
       '<button class="' + (VS.dur === 8 ? 'on' : '') + '" onclick="App.vsDur(8)">٨ ث</button></div>';
-    h += '<div class="vs-lbl">خلفية الفيديو</div><div class="vs-seg">' +
-      '<button class="' + (VS.th === 'night' ? 'on' : '') + '" onclick="App.vsTheme(\'night\')">ليلي</button>' +
-      '<button class="' + (VS.th === 'day' ? 'on' : '') + '" onclick="App.vsTheme(\'day\')">نهاري</button>' +
-      '<button class="' + (VS.th === 'navy' ? 'on' : '') + '" onclick="App.vsTheme(\'navy\')">كحلي</button>' +
-      '<button class="' + (VS.th === 'ink' ? 'on' : '') + '" onclick="App.vsTheme(\'ink\')">فحمي</button></div>';
+    /* v20.31: سبع تخصصات، كل واحد شكل مش لون */
+    var THS = [['night', 'ليلي'], ['day', 'نهاري'], ['navy', 'كحلي'], ['ink', 'فحمي'],
+      ['mushaf', 'مصحفي'], ['stone', 'حجري'], ['dusk', 'شفق']];
+    h += '<div class="vs-lbl">خلفية الفيديو</div><div class="vs-seg vs-th">';
+    for (var ti = 0; ti < THS.length; ti++) {
+      h += '<button class="' + (VS.th === THS[ti][0] ? 'on' : '') + '" onclick="App.vsTheme(\'' + THS[ti][0] + '\')">' + THS[ti][1] + '</button>';
+    }
+    h += '</div>';
     h += '<button class="vs-go" onclick="App.vsMake()">معاينة واعمل الفيديو</button>';
     var e = vsEl(); e.innerHTML = h; e.classList.add('on');
     var b = document.getElementById('msbar'); if (b) b.classList.remove('on');
@@ -8972,26 +8975,32 @@
   /* draws everything that never moves, and returns the geometry the frames need */
   function vpBase(bc, W, H, d, seg, words, theme) {
     var ctx = bc.getContext('2d', { alpha: false });
-    /* v20.25: تجهيزات جاهزة — كل واحد لون خلفية مختلف، والباقي زي ما هو */
-    var PAL = {
-      night: ['#0b1713', '#1d3d33'],
-      day: ['#f6efdd', '#e8dcc0'],
-      navy: ['#08131f', '#16304d'],
-      ink: ['#080807', '#221b12']
+    /* v20.31: التخصصات بقت أشكال مختلفة فعلاً، مش ألوان على نفس التصميم.
+       كل تخصص بيغيّر الخلفية والنقش والكادر والخط ومسافة السطر وشكل رقم الآية. */
+    var PR = {
+      night:  { bg: ['#0b1713', '#1d3d33'], night: 1, pat: 'squares',  frame: 'corners',  fam: '"Amiri Quran","Quran Naskh",serif', lhm: 2.00, badge: 'circle', glow: 1 },
+      day:    { bg: ['#f6efdd', '#e8dcc0'], night: 0, pat: 'squares',  frame: 'corners',  fam: '"Amiri Quran","Quran Naskh",serif', lhm: 2.10, badge: 'circle', glow: 1 },
+      navy:   { bg: ['#08131f', '#16304d'], night: 1, pat: 'squares',  frame: 'corners',  fam: '"Quran Naskh",serif',               lhm: 2.20, badge: 'circle', glow: 1 },
+      ink:    { bg: ['#080807', '#221b12'], night: 1, pat: 'none',     frame: 'double',   fam: '"Noto Naskh",serif',                lhm: 2.05, badge: 'circle', glow: 1 },
+      mushaf: { bg: ['#faf5e6', '#efe4c8'], night: 0, pat: 'none',     frame: 'hairline', fam: '"Amiri Quran","Quran Naskh",serif', lhm: 2.16, badge: 'circle', glow: 0 },
+      stone:  { bg: ['#24211d', '#3a352d'], night: 1, pat: 'dots',     frame: 'double',   fam: '"Quran Naskh",serif',               lhm: 2.10, badge: 'square', glow: 1 },
+      dusk:   { bg: ['#0d2b2e', '#3a1f3d'], night: 1, pat: 'none',     frame: 'hairline', fam: '"Noto Naskh",serif',                lhm: 2.12, badge: 'circle', glow: 1 }
     };
-    var pal = PAL[theme] || PAL.night;
-    var night = theme !== 'day';
-    var bg1 = pal[0], bg2 = pal[1];
+    var pre = PR[theme] || PR.night;
+    var night = !!pre.night, pat = pre.pat, frame = pre.frame, famP = pre.fam, lhm = pre.lhm, badge = pre.badge;
+    var bg1 = pre.bg[0], bg2 = pre.bg[1];
     var ink = night ? '#F2E9D2' : '#1b1a14', gold = '#D8B463', gold2 = night ? '#C9A24A' : '#8A6D24';
     var quiet = night ? 'rgba(242,233,210,.62)' : 'rgba(27,26,20,.58)';
     var U = H / 1920;
     var g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, bg1); g.addColorStop(1, bg2);
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    var rg = ctx.createRadialGradient(W / 2, H * 0.42, 40, W / 2, H * 0.42, H * 0.55);
-    rg.addColorStop(0, night ? 'rgba(216,180,99,.11)' : 'rgba(176,138,46,.10)');
-    rg.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+    if (pre.glow) {
+      var rg = ctx.createRadialGradient(W / 2, H * 0.42, 40, W / 2, H * 0.42, H * 0.55);
+      rg.addColorStop(0, night ? 'rgba(216,180,99,.11)' : 'rgba(176,138,46,.10)');
+      rg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+    }
 
     /* v20.25: نقش إسلامي خفيف جداً في الخلفية + تعتيم على الأطراف.
        الاتنين بيتعملوا مرة واحدة على الكانفس الثابت، مش على كل فريم. */
@@ -9000,7 +9009,14 @@
       ctx.save();
       ctx.strokeStyle = night ? 'rgba(216,180,99,.055)' : 'rgba(150,116,38,.075)';
       ctx.lineWidth = Math.max(1, 1.6 * U);
-      for (cy0 = step * 0.5; cy0 < H + step; cy0 += step) {
+      if (pat === 'dots') {
+        /* نقط دقيقة بدل الزخرفة: أهدى بكتير وبيخلي النص هو البطل */
+        ctx.fillStyle = night ? 'rgba(216,180,99,.10)' : 'rgba(150,116,38,.12)';
+        var ds = Math.round(54 * U);
+        for (cy0 = ds; cy0 < H; cy0 += ds) for (cx0 = ds; cx0 < W; cx0 += ds) { ctx.beginPath(); ctx.arc(cx0, cy0, Math.max(1, 1.5 * U), 0, 7); ctx.fill(); }
+        step = 0;
+      }
+      for (cy0 = step * 0.5; pat === 'squares' && cy0 < H + step; cy0 += step) {
         for (cx0 = step * 0.5; cx0 < W + step; cx0 += step) {
           var r0 = step * 0.30;
           ctx.strokeRect(cx0 - r0, cy0 - r0, r0 * 2, r0 * 2);
@@ -9015,10 +9031,12 @@
       }
       ctx.restore();
       /* نور دافي ورا كتلة الآية: بيدي عمق للخلفية بدل ما تبقى مسطّحة */
-      var ag = ctx.createRadialGradient(W / 2, H * 0.46, 10, W / 2, H * 0.46, H * 0.30);
-      ag.addColorStop(0, night ? 'rgba(216,180,99,.11)' : 'rgba(255,250,228,.62)');
-      ag.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = ag; ctx.fillRect(0, 0, W, H);
+      if (pre.glow) {
+        var ag = ctx.createRadialGradient(W / 2, H * 0.46, 10, W / 2, H * 0.46, H * 0.30);
+        ag.addColorStop(0, night ? 'rgba(216,180,99,.11)' : 'rgba(255,250,228,.62)');
+        ag.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = ag; ctx.fillRect(0, 0, W, H);
+      }
       var vg = ctx.createRadialGradient(W / 2, H * 0.46, H * 0.18, W / 2, H * 0.46, H * 0.78);
       vg.addColorStop(0, 'rgba(0,0,0,0)');
       vg.addColorStop(1, night ? 'rgba(0,0,0,.42)' : 'rgba(70,52,20,.20)');
@@ -9028,14 +9046,15 @@
     var ins = Math.round(46 * U);
     ctx.strokeStyle = night ? 'rgba(216,180,99,.34)' : 'rgba(160,124,40,.40)';
     ctx.lineWidth = Math.max(1.2, 2.4 * U);
-    ctx.strokeRect(ins, ins, W - ins * 2, H - ins * 2);
+    if (frame !== 'none') ctx.strokeRect(ins, ins, W - ins * 2, H - ins * 2);
     ctx.strokeStyle = night ? 'rgba(216,180,99,.14)' : 'rgba(160,124,40,.18)';
     ctx.lineWidth = Math.max(0.8, 1.2 * U);
     var ins2 = ins + Math.round(12 * U);
-    ctx.strokeRect(ins2, ins2, W - ins2 * 2, H - ins2 * 2);
+    if (frame === 'double' || frame === 'corners') ctx.strokeRect(ins2, ins2, W - ins2 * 2, H - ins2 * 2);
 
     /* زخرفة الأركان: معيّن صغير وخطين قصيرين، بدل الإطار المستطيل الجاف */
     (function () {
+      if (frame !== 'corners') return;
       var cw = Math.round(34 * U), cw2 = Math.round(26 * U), pad = ins2 + Math.round(18 * U);
       var pts = [[pad, pad, 1, 1], [W - pad, pad, -1, 1], [pad, H - pad, 1, -1], [W - pad, H - pad, -1, -1]], q;
       ctx.save();
@@ -9073,20 +9092,20 @@
     var boxW = W - VPST.pad * 2 - 40, boxH = H * 0.44, top = H * 0.26;
     /* v20.26: خط المصحف نفسه (أميري قرآن) للفيديو. ووزنه ٤٠٠ لأن الخط مالوش وزن عريض،
        والتخانة الصناعية بتشوّه الآية. */
-    var fam = '"Amiri Quran","Quran Naskh",serif';
+    var fam = famP;
     var lo = 24, hi = 150 * U + 40, best = lo, k, mid, lay = null, lh = 1;
     for (k = 0; k < 13; k++) {
       mid = (lo + hi) / 2;
       ctx.font = '400 ' + mid.toFixed(1) + 'px ' + fam;
       lay = vpWrap(ctx, words, boxW);
-      lh = mid * 2.0;
+      lh = mid * lhm;
       if (lay.widest <= boxW && lay.lines.length * lh <= boxH) { best = mid; lo = mid; } else { hi = mid; }
     }
     ctx.font = '400 ' + best.toFixed(1) + 'px ' + fam;
     lay = vpWrap(ctx, words, boxW);
     var bal = vpBalance(ctx, words, boxW, lay.lines.length);
     if (bal && bal.length) lay = vpLines(words, bal, ctx);
-    lh = best * 2.0;
+    lh = best * lhm;
     var blockH = lay.lines.length * lh;
     /* optically centred: equal air above the first line and below the last one,
        measured from the surah name down to the ring, not from a fixed box */
@@ -9100,7 +9119,9 @@
     /* الرقم يلزق في آخر سطر بدل ما يبعد لتحت ويسيب فراغ كبير */
     var ny = Math.min(areaBot - Math.round(46 * U),
       y0 + (lay.lines.length - 1) * lh + lh * 0.5 + Math.round(62 * U));
-    ctx.beginPath(); ctx.arc(W / 2, ny, Math.round(38 * U), 0, 7);
+    ctx.beginPath();
+    if (badge === 'square') { var bs = Math.round(34 * U); ctx.rect(W / 2 - bs, ny - bs, bs * 2, bs * 2); }
+    else ctx.arc(W / 2, ny, Math.round(38 * U), 0, 7);
     ctx.strokeStyle = night ? 'rgba(216,180,99,.55)' : 'rgba(160,124,40,.55)';
     ctx.lineWidth = Math.max(1.2, 2.2 * U); ctx.stroke();
     ctx.font = '700 ' + Math.round(28 * U) + 'px Cairo, sans-serif'; ctx.fillStyle = gold2;
@@ -9665,6 +9686,23 @@
     });
   }
   window.__vpExport = vpExportClip;
+  /* DEBUG HOOK (remove before release): render one still of a preset for design review */
+  window.__vpStill = function (theme, k, tms) {
+    var d = VP.data; if (!d || !d.segs || !d.segs.length) return null;
+    var W = 1080, H = (VS.size === '1:1' ? 1080 : 1920);
+    var kk = k || 0, seg = d.segs[kk], t = tms || 900;
+    var base = document.createElement('canvas'); base.width = W; base.height = H;
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var ctx = cv.getContext('2d', { alpha: false });
+    var w0 = [], j0;
+    for (j0 = 0; j0 < seg.words.length; j0++) w0.push(seg.text.slice(seg.words[j0][0], seg.words[j0][1]));
+    var geom = vpBase(base, W, H, d, seg, w0, theme || d.theme || 'night');
+    var times = vpTimes(seg, seg.dur), active = -1, i;
+    for (i = 0; i < seg.words.length; i++) if (times[i] && times[i][0] <= t && times[i][1] > t) { active = i; break; }
+    if (active < 0) active = Math.min(2, seg.words.length - 1);
+    vpFrame(ctx, base, geom, w0, active, t, seg.dur, times, t, 1);
+    return cv.toDataURL('image/png');
+  };
   /* v20.8: one tap tells us what this phone's WebView can encode. Never throws, and says
      so when it cannot tell. */
   window.App = window.App || {};
