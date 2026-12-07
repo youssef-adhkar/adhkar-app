@@ -15,7 +15,28 @@
     _LZ[name] = v; return v;
   }
   function lzReady(name) { return !!_LZ[name]; }
-  function HAD() { return lzGet('HADITH', []); }
+  var _HADM = null, _HADM_N = -1;
+  function HAD() {
+    var b = lzGet('HADITH', []);
+    var x = window.HADITH2;
+    if (!x || !x.length) return b;
+    if (_HADM && _HADM_N === x.length) return _HADM;
+    _HADM = b.concat(x); _HADM_N = x.length;
+    return _HADM;
+  }
+  /* v20.13: مجموعتان كاملتان (البخاري ومسلم) في ملف منفصل بيتحمّل في الخلفية */
+  function had2Load() {
+    if (window.HADITH2) return;
+    var el = document.createElement('script');
+    el.src = 'data/hadith2.js'; el.async = true;
+    el.onload = function () {
+      _HADM = null; _HADM_N = -1;
+      try { if (typeof SX !== 'undefined' && SX.rebuild) SX.rebuild('had'); } catch (e) {}
+      try { if (S.screen === 'sunnah' || S.screen === 'search') render(); } catch (e) {}
+    };
+    document.body.appendChild(el);
+  }
+  setTimeout(had2Load, 2200);
   function QUR() { return lzGet('QURAN', {}); }
   function SUN() { return lzGet('SUNAN', []); }
   function RIY() { return lzGet('RIYAD', { books: [], h: [] }); }
@@ -10405,7 +10426,14 @@
       setTimeout(step, 900);
     }
     try { warm(); } catch (e) {}
-    return { find: find, ready: function (n) { return !!(SC[n] && SC[n].ready); }, count: function (n) { return (SC[n] && SC[n].recs.length) || 0; } };
+    function rebuild(name) {
+      try {
+        var d = defs()[name], src = d.src();
+        SC[name] = { recs: [], post: Object.create(null), words: [], ready: false, at: 0, src: src, norm: d.norm, dd: d.d };
+        if (src.length) tick(name); else SC[name].ready = true;
+      } catch (e) {}
+    }
+    return { find: find, rebuild: rebuild, ready: function (n) { return !!(SC[n] && SC[n].ready); }, count: function (n) { return (SC[n] && SC[n].recs.length) || 0; } };
   })();
 
 })();
