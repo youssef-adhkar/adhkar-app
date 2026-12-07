@@ -77,3 +77,18 @@ Harness run of the screen itself: card renders, button wired, `dlHas` returns `"
 2. Save-to-device: add the MediaStore native method, then the button, the folder path and the open-folder button. Share becomes secondary.
 3. Byte-level progress from `dlStatus` on the encyclopedia card.
 4. Then the audit batch order.
+
+## v20.37 (versionCode 80, sha256 3ca62042…2599184)
+
+Shipped: the self-measurement card (runs on the first home render after a new versionCode, stores the text, re-renders home, copy button), the software encode path at 720x1280@30, and the no-aac branch now calls `v17nativeVideo` instead of promising a fallback it never ran.
+
+Harness proof of the auto measurement: card renders by itself; versionInfo name=20.37 code=80; `dlHas(ch-01)` returns `""`; ch-01 403 ms, 7,563,227 chars, 2,245 entries = expected; encode vp09 720x1280@30, 90 frames, flush resolved, 2,207 ms; the whole measurement takes about 3 s.
+
+Deferred with the owner's agreement pending the native work: save to device. `saveBackupFile` is a fixed ACTION_CREATE_DOCUMENT for `application/json` with a fixed title, so it cannot carry an MP4. Plan agreed: a MediaStore.Downloads insert under Downloads/Sakinah named after the ayah, the button opens the file itself with ACTION_VIEW on the content URI and the video mime, the full path shown as selectable text, a plain message when no player exists, and ACTION_CREATE_DOCUMENT as the fallback below API 29. No harness or emulator can exercise native code here, so this ships as its own build with its own first run on his phone.
+
+## Audit counters (app.js 12,342 lines, books.js 1,030)
+
+- 305 empty `catch (...) {}` blocks. Most are deliberate guards around native calls, but the class is the one that has cost us five builds: a failure that produces no message.
+- 13 `new Promise(` sites, and 83 `.then(` against 43 `.catch(`: chains that can settle as a rejection with nobody listening.
+- 0 `await` (the code is ES5 style), so every async path is a hand-built chain.
+- Triage order: the sites on user-visible paths first (share/export, encyclopedia download, update check, prayer alarms and notifications, storage), then the rest. Each entry in the findings list needs file, line, what can end silently, and severity before any fix.
