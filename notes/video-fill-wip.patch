@@ -1,0 +1,136 @@
+--- /tmp/repo/web/app.js	2026-12-07 08:24:51.814414171 +0200
++++ app.js	2026-12-07 09:05:15.565869659 +0200
+@@ -8796,16 +8796,11 @@
+       for (i = 0; i < ws.length; i++) out.push(ws[i][2] >= 0 ? [ws[i][2], ws[i][3]] : null);
+       return out;
+     }
+-    var sum = 0;
+-    for (i = 0; i < idx.length; i++) sum += wtLetters(seg.text.slice(ws[idx[i]][0], ws[idx[i]][1]));
+-    var t = 0, usable = Math.max(500, durMs - 140);
++    /* v20.30: مفيش توقيت كلمات لهذا الشيخ. زمان كنا بنوزّع المدة على الكلمات بنسبة
++       عدد الحروف، فيبقى الشيخ اللي مفيهوش توقيت شكله بالظبط زي اللي فيه، والمستخدم
++       مش عارف ليه اللون بيمشي. دلوقتي بنرجّع null للكل، والآية تتلوّن كوحدة واحدة،
++       وتحتها سطر بيقول إن توقيت الكلمات غير متاح. */
+     for (i = 0; i < ws.length; i++) out.push(null);
+-    for (i = 0; i < idx.length; i++) {
+-      var w = wtLetters(seg.text.slice(ws[idx[i]][0], ws[idx[i]][1]));
+-      var d2 = usable * w / sum;
+-      out[idx[i]] = [Math.round(t), Math.round(t + d2)];
+-      t += d2;
+-    }
+     return out;
+   }
+   function vpTick() {
+@@ -9125,41 +9120,55 @@
+   /* v20.26: الكلام باهت في الأول. أول ما القارئ يقرأ الكلمة بتنوّر ذهبي وتفضل
+      منوّرة لحد آخر آية. الكلمة اللي بتتقرا دلوقتي بس بتكبر شوية وتلمع، عشان
+      العين تلحق مكان الصوت. التوقيت جاي من quran-align لكل كلمة، مش توزيع متساوي. */
+-  function vpFrame(ctx, base, geom, words, active, t, dur, times, lt, fade) {
++  function vpFrame(ctx, base, geom, words, active, t, dur, times, lt, fade, whole) {
+     ctx.drawImage(base, 0, 0);
+     ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+     ctx.font = '400 ' + geom.fs.toFixed(1) + 'px ' + geom.fam;
+     var i, j;
++    /* v20.31: مفيش نبضة ومفيش وهج. الكلمة بتتكوّن بالذهبي تدريجيًا على مدة توقيتها
++       الحقيقي: اللي عدّى ذهبي، واللي لسه جاي حبر خفيف. */
++    ctx.globalAlpha = 0.26; ctx.fillStyle = geom.ink;
+     for (i = 0; i < geom.lay.lines.length; i++) {
+       var ln = geom.lay.lines[i], rx = ctx.canvas.width / 2 + ln.w / 2, y = geom.y0 + i * geom.lh;
+-      for (j = 0; j < ln.items.length; j++) {
+-        var it = ln.items[j], x = rx - it.x, idx = it.i;
+-        var lit = (idx <= active);
+-        if (lit) {
++      for (j = 0; j < ln.items.length; j++) ctx.fillText(words[ln.items[j].i], rx - ln.items[j].x, y);
++    }
++    ctx.globalAlpha = 1; ctx.fillStyle = geom.gold;
++    if (whole) {
++      var bTop = geom.y0 - geom.lh * 0.6, bH = geom.lay.lines.length * geom.lh * 1.15;
++      var pa = dur ? Math.max(0, Math.min(1, lt / dur)) : 1;
++      ctx.save(); ctx.beginPath(); ctx.rect(0, bTop, ctx.canvas.width, bH * pa); ctx.clip();
++      for (i = 0; i < geom.lay.lines.length; i++) {
++        var ln2 = geom.lay.lines[i], rx2 = ctx.canvas.width / 2 + ln2.w / 2, y2 = geom.y0 + i * geom.lh;
++        for (j = 0; j < ln2.items.length; j++) ctx.fillText(words[ln2.items[j].i], rx2 - ln2.items[j].x, y2);
++      }
++      ctx.restore();
++    } else {
++      for (i = 0; i < geom.lay.lines.length; i++) {
++        var ln3 = geom.lay.lines[i], rx3 = ctx.canvas.width / 2 + ln3.w / 2, y3 = geom.y0 + i * geom.lh;
++        for (j = 0; j < ln3.items.length; j++) {
++          var it = ln3.items[j], x = rx3 - it.x, idx = it.i;
+           var st = (times && times[idx]) ? times[idx][0] : 0;
+-          var age = Math.max(0, lt - st);
+-          var a = Math.min(1, age / 240);
+-          var cur = (idx === active);
+-          ctx.save();
+-          ctx.fillStyle = geom.gold;
+-          if (cur) {
+-            ctx.shadowColor = geom.night ? 'rgba(216,180,99,.62)' : 'rgba(160,124,40,.42)';
+-            ctx.shadowBlur = (14 + 14 * a) * geom.U;
+-            var sc = 1 + 0.06 * (1 - a);
+-            ctx.translate(x, y); ctx.scale(sc, sc); ctx.translate(-x, -y);
+-          }
+-          ctx.globalAlpha = 0.35 + 0.65 * a;
+-          ctx.fillText(words[idx], x, y);
+-          ctx.restore();
+-          ctx.globalAlpha = 1;
+-        } else {
+-          ctx.globalAlpha = 0.26;
+-          ctx.fillStyle = geom.ink;
+-          ctx.fillText(words[idx], x, y);
+-          ctx.globalAlpha = 1;
++          var en = (times && times[idx]) ? times[idx][1] : 0;
++          var p = en > st ? Math.max(0, Math.min(1, (lt - st) / (en - st))) : (idx < active ? 1 : 0);
++          if (p <= 0) continue;
++          if (p >= 1) { ctx.fillText(words[idx], x, y3); continue; }
++          var wf = ctx.measureText(words[idx]).width;
++          ctx.save(); ctx.beginPath();
++          ctx.rect(x - wf * p, y3 - geom.fs, wf * p, geom.fs * 2.2); ctx.clip();
++          ctx.fillText(words[idx], x, y3); ctx.restore();
+         }
+       }
+     }
++    if (whole) {
++      /* السطر الصريح: المستخدم لازم يعرف إن ده مش توقيت كلمات */
++      var noteY = geom.y0 + geom.lay.lines.length * geom.lh + 54 * geom.U;
++      ctx.save();
++      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
++      ctx.font = '400 ' + Math.round(26 * geom.U) + 'px ' + geom.fam;
++      ctx.globalAlpha = 0.5; ctx.fillStyle = geom.ink;
++      ctx.fillText('توقيت الكلمات غير متاح لهذا الشيخ', ctx.canvas.width / 2, noteY);
++      ctx.restore();
++    }
+     var pr = Math.max(0, Math.min(1, dur ? t / dur : 0));
+     if (pr > 0) {
+       ctx.strokeStyle = geom.gold;
+@@ -9574,6 +9583,11 @@
+          way the preview player does, so the highlight always walks. */
+       var times = timesArr[0];
+       var prog = 0;
++      /* v20.30: كان الانتقال بين الآيات بيحصل في فريم واحد، فالآية الجديدة بتنط
++         بحالتها النهائية والفيديو يبان واقف. دلوقتي الآية اللي قبلها بتفضل
++         فوق الجديدة ٣٢٠ مللي وبتخف، فالانتقال يبقى حركة مش قفزة. */
++      var xcv = document.createElement('canvas'); xcv.width = W; xcv.height = H;
++      var xctx = xcv.getContext('2d');
+       window.__vpFrames = N;
+       return vpEncode(cv, ctx, N, FPS, function (n) {
+         var t = n * 1000 / FPS, active = -1, k, kk = -1;
+@@ -9589,7 +9603,18 @@
+         var fade = 1;
+         if (t < 420) fade = t / 420;
+         else if (t > durMs - 560) fade = Math.max(0, (durMs - t) / 560);
+-        vpFrame(ctx, bases[kk], geoms[kk], pl.words, active, t, durMs, timesArr[kk], lt, fade);
++        var whole = !(timesArr[kk] && timesArr[kk].some(function (x) { return !!x; }));
++        vpFrame(ctx, bases[kk], geoms[kk], pl.words, active, t, durMs, timesArr[kk], lt, fade, whole);
++        var tIn = t - pl.off;
++        if (kk > 0 && tIn < 320) {
++          var pv = plan[kk - 1];
++          var pWhole = !(timesArr[kk - 1] && timesArr[kk - 1].some(function (x) { return !!x; }));
++          vpFrame(xctx, bases[kk - 1], geoms[kk - 1], pv.words, 9999, t, durMs, timesArr[kk - 1], pv.dur, 1, pWhole);
++          ctx.save();
++          ctx.globalAlpha = 1 - (tIn / 320);
++          ctx.drawImage(xcv, 0, 0);
++          ctx.restore();
++        }
+         var p2 = n / N;
+         if (p2 - prog > 0.05) { prog = p2; if (bb) bb.style.transform = 'scaleX(' + Math.max(0.02, p2).toFixed(2) + ')'; }
+       }, vc).then(function (vf) {
