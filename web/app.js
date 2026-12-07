@@ -2244,6 +2244,20 @@
     paintSearch();
     V20.hap('tap');
   }
+  /* فهرس البحث: تطبيع النص بيتحسب مرة واحدة لكل سجل ويتخزن عليه، بدل ما يتطبّع
+     ٢٦٠٨١ نص مع كل حرف. ده اللي كان بيخلي الكتابة تتقطع. */
+  function nText(x) { if (x._n === undefined) x._n = normAr(x.text || ''); return x._n; }
+  function nSharh(x) { if (x._s === undefined) x._s = normAr(x.sharh || ''); return x._s; }
+  var _warm = 0;
+  function warmSearchIndex() {
+    if (_warm) return; _warm = 1;
+    var t0 = (window.performance && performance.now) ? performance.now() : Date.now();
+    var h = HAD(), i, j, k, it;
+    for (i = 0; i < h.length; i++) { nText(h[i]); if (h[i].sharh) nSharh(h[i]); }
+    for (j = 0; j < DATA.length; j++) { it = DATA[j].items || []; for (k = 0; k < it.length; k++) nText(it[k]); }
+    window.__searchIndexMs = Math.round(((window.performance && performance.now) ? performance.now() : Date.now()) - t0);
+  }
+  setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(warmSearchIndex, { timeout: 2500 }); else warmSearchIndex(); }, 1500);
   function paintSearch() {
     var q = normAr(S.gq || '');
     var el = $('#gres');
@@ -2266,7 +2280,7 @@
     for (i = 0; i < DATA.length && n < 12; i++) {
       for (var j = 0; j < DATA[i].items.length && n < 12; j++) {
         x = DATA[i].items[j];
-        if (normAr(x.text).indexOf(q) >= 0) {
+        if (nText(x).indexOf(q) >= 0) {
           out += '<div class="hcard"><div class="hcat">' + esc(DATA[i].title) + '</div><div class="htext" style="font-size:.95rem">' + esc(x.text) + '</div></div>';
           n++;
         }
@@ -2275,7 +2289,7 @@
     var hh = 0;
     for (i = 0; i < HAD().length && hh < 15; i++) {
       x = HAD()[i];
-      if (normAr(x.text).indexOf(q) >= 0 || normAr(x.sharh || '').indexOf(q) >= 0) {
+      if (nText(x).indexOf(q) >= 0 || (x.sharh && nSharh(x).indexOf(q) >= 0)) {
         out += '<div class="hcard"><div class="hhead"><span class="hbadge ' + ((x.grade || '').indexOf('صحيح') === 0 ? 'ok' : 'good') + '">' + esc(x.grade) + '</span><span class="hcat">حديث</span></div>' +
           '<div class="htext" style="font-size:.95rem">' + esc(x.text) + '</div><div class="href">' + esc(x.ref) + '</div></div>';
         hh++;
