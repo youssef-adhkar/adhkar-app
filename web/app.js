@@ -2164,7 +2164,7 @@
       var big, small, lbl;
       if (iftar - now > 0) { big = iftar; lbl = 'باقي للإفطار'; small = 'السحور لحد ' + fmtTime(t.fajr); }
       else { big = tm.fajr; lbl = 'باقي للسحور'; small = 'الإفطار ' + fmtTime(iftar); }
-      return '<div class="card sea"><div class="card-head"><h2>رمضان</h2><button class="chip on" onclick="App.openMonth()">أذكار وأسنّة الشهر · ' + ar(shownMonthCount()) + '</button></div>' +
+      return '<div class="card sea"><div class="card-head"><h2>رمضان</h2><button class="chip on" onclick="App.openMonth(\'رمضان\')">أذكار وأسنّة رمضان · ' + ar(shownMonthCount('رمضان')) + '</button></div>' +
         '<div class="sea-cd"><div class="sea-cdl">' + lbl + '</div><div class="sea-cdn" data-ts="' + big + '">' + countdown(big) + '</div>' +
         '<div class="sea-cds">' + small + '</div></div>' +
         '<div class="sea-two"><div><b>' + fmtTime(t.fajr) + '</b><span>السحور</span></div><div><b>' + fmtTime(iftar) + '</b><span>الإفطار</span></div></div>' +
@@ -2186,15 +2186,41 @@
     for (var i = 0; i < h.length; i++) _hadMap[h[i].no] = h[i];
     return _hadMap;
   }
-  function shownMonthCount() {
-    var m = ''; try { m = hijriParts().month || ''; } catch (e) {}
+  function shownMonthCount(name) {
+    var m = name || ''; if (!m) { try { m = hijriParts().month || ''; } catch (e) {} }
     var l = (window.MONTHS || {})[m] || [], mp = hadMap(), n = 0;
     for (var i = 0; i < l.length; i++) { var x = mp[l[i].h]; if (x && /^(صحيح|حسن)/.test(x.grade || '')) n++; }
     return n;
   }
-  function openMonth() {
-    var m = '';
-    try { m = hijriParts().month || ''; } catch (e) {}
+  /* يفصل السند عن المتن: بنقطع بعد آخر «قال» جاي بعد آخر لفظ من ألفاظ التحمل،
+     ولو مفيش سند بنقطع عند ذكر رسول الله ﷺ. المقارنة بتتجاهل التشكيل. */
+  var ISN_MARKS = ['قال رسول الله', 'أن رسول الله', 'سمعت رسول الله', 'عن رسول الله', 'عن النبي', 'أن النبي', 'قال النبي', 'كان رسول الله'];
+  var ISN_CHAIN = ['حدثنا', 'أخبرنا', 'حدثني', 'أخبرني'];
+  function splitIsnad(txt) {
+    var t = String(txt == null ? '' : txt), n = '', map = [], i, c, k, q, last = -1, cut = -1, at = -1, m, re;
+    for (i = 0; i < t.length; i++) { c = t.charCodeAt(i); if (!((c >= 0x64B && c <= 0x652) || c === 0x670 || (c >= 0x6D6 && c <= 0x6ED) || c === 0x640)) { n += t.charAt(i); map.push(i); } }
+    for (k = 0; k < ISN_CHAIN.length; k++) { q = n.lastIndexOf(ISN_CHAIN[k]); if (q > last) last = q; }
+    if (last >= 0) {
+      re = /قال|قالت/g; re.lastIndex = last; m = re.exec(n);
+      if (m && m.index >= 20) at = m.index + m[0].length;
+    }
+    /* لو فيه ذكر لرسول الله ﷺ بعد السند، المتن يبدأ من عنده: دي كلمات النبي نفسه */
+    var mk = -1;
+    for (k = 0; k < ISN_MARKS.length; k++) { q = n.indexOf(ISN_MARKS[k]); if (q >= 20 && (mk < 0 || q < mk)) mk = q; }
+    if (mk >= 0 && (at < 0 || mk >= at)) at = mk;
+    if (at < 0) return { isn: '', matn: t };
+    cut = map[at];
+    if (cut > t.length * 0.8) return { isn: '', matn: t };
+    return { isn: t.slice(0, cut).replace(/[\s\u060c:.]+$/, ''), matn: t.slice(cut).replace(/^[\s\u200f\u200e\u060c:."\u00ab\u00bb\u201d\u2019]+/, '') };
+  }
+  function msIsn(btn) {
+    var d = btn && btn.nextElementSibling; if (!d) return;
+    var on = d.classList.toggle('on');
+    btn.textContent = on ? 'إخفاء السند' : 'السند';
+  }
+  function openMonth(name) {
+    var m = name || '';
+    if (!m) { try { m = hijriParts().month || ''; } catch (e) {} }
     var list = (window.MONTHS || {})[m] || [], mp = hadMap(), rows = '', shown = 0;
     for (var i = 0; i < list.length; i++) {
       var it = list[i], x = mp[it.h];
@@ -2202,8 +2228,10 @@
       var g = x.grade || '';
       if (!/^(صحيح|حسن)/.test(g)) continue;
       shown++;
+      var sp = splitIsnad(x.text);
       rows += '<div class="ms-it"><div class="ms-h">' + esc(it.t) + '</div>' +
-        '<div class="ms-t">' + esc(x.text) + '</div>' +
+        '<div class="ms-t">' + esc(sp.matn) + '</div>' +
+        (sp.isn ? '<button class="ms-isnb" onclick="App.msIsn(this)">السند</button><div class="ms-isn">' + esc(sp.isn) + '</div>' : '') +
         '<div class="ms-m"><span class="hbadge ' + (g.indexOf('صحيح') === 0 ? 'ok' : 'good') + '">' + esc(g) + '</span>' +
         '<span class="ms-r">' + esc(x.ref || '') + '</span></div></div>';
     }
@@ -8300,7 +8328,7 @@
     openSurah: openSurah, openPage: openPage, jumpPage: jumpPage, amin: amin,
     sunTab: setSunTab, sunCat: setSunCat, moreHadith: moreHadith, search: search,
     moreWird: moreWird, setWird: setWird, setMem: setMem, qsearch: qsearch, toggleTafsir: toggleTafsir,
-    setTheme: setTheme, seasonTog: seasonTog, openMonth: openMonth, closeMonth: closeMonth, themeNow: resolveTheme, openHadithFull: openHadithFull, closeHadithFull: closeHadithFull, testNotify: testNotify, openNotifySettings: openNotifySettings, openBattery: openBattery,
+    setTheme: setTheme, seasonTog: seasonTog, openMonth: openMonth, closeMonth: closeMonth, msIsn: msIsn, themeNow: resolveTheme, openHadithFull: openHadithFull, closeHadithFull: closeHadithFull, testNotify: testNotify, openNotifySettings: openNotifySettings, openBattery: openBattery,
     openLoc: openLoc, closeLoc: closeLoc, setCity: setCity, useDevice: useDevice, locFilter: locFilter,
     back: back, openAt: openAt, moreQ: moreQ, shareAyah: shareAyah, shareAyahImage: shareAyahImage, previewAyahImage: previewAyahImage, saveNote: saveNote,
     testMode: testMode, sahabi: sahabi, toggleHC: toggleHC, backupFile: backupFile, restoreFile: restoreFile, restoreFromText: restoreFromText,
@@ -8344,6 +8372,7 @@
     }
     return out;
   }
+  function mwClip(s, n) { s = String(s == null ? '' : s); if (s.length <= n) return s; s = s.slice(0, n); return s.replace(/\s+\S*$/, '') + '…'; }
   function mwList() {
     var L = mwFiltered(), lim = MW.lim || 12, h = '', i, b;
     if (!L.length) return '<div class="bk-empty"><div class="bk-emi">❏</div><b>لا يوجد شيء بهذا الاسم</b><em>جرّب كلمة أخرى</em></div>';
@@ -8352,12 +8381,15 @@
       h += '<div class="card mw-card">' +
         '<div class="mw-k">' + esc(b.k) + '</div>' +
         '<div class="mw-t">' + esc(b.t) + '</div>' +
+        (b.who ? '<div class="mw-who">القائل: ' + esc(b.who) + '</div>' : '') +
+        (b.mf ? '<div class="mw-mf">متفق عليه · ' + esc(b.mf) + '</div>' : '') +
         '<div class="mw-meta"><span class="mw-sh">' + esc(b.sh) + '</span>' +
         '<span class="mw-src" data-lat>' + esc(b.src) + '</span>' +
-        '<span class="mw-d" data-lat>' + esc(b.d) + '</span>' +
-        '<button class="mw-go" onclick="App.mwOpen(' + i + ')">افتح الأصل</button></div>' +
+        '<span class="mw-d" data-lat>' + esc(b.d) + '</span></div>' +
+        '<div class="mw-foot"><button class="mw-go" onclick="App.mwShow(' + i + ')">عرض</button>' +
+        '<button class="mw-go mw-go2" onclick="App.mwOpen(' + i + ')">الأصل</button></div>' +
         (b.q ? '<div class="mw-q">السؤال: ' + esc(b.q) + '</div>' : '') +
-        '<div class="mw-a">' + esc(b.a) + '</div>' +
+        '<div class="mw-a">' + esc(mwClip(b.a, 240)) + '</div>' +
         '</div>';
     }
     if (L.length > lim) h += '<button class="bk-more" onclick="App.mwMore()">عرض المزيد · باقي ' + ar(L.length - lim) + '</button>';
@@ -8398,6 +8430,38 @@
   V16API.mwQ = function (v) { MW.q = v; MW.lim = 12; var g = document.getElementById('mwlist'); if (g) g.innerHTML = mwList(); };
   V16API.mwCat = function (c) { MW.cat = c; MW.lim = 12; renderMawsuah(); };
   V16API.mwMore = function () { MW.lim = (MW.lim || 12) + 12; var g = document.getElementById('mwlist'); if (g) g.innerHTML = mwList(); };
+  V16API.mwShow = function (i) {
+    var L = mwFiltered(), b = L[i]; if (!b) return;
+    var old = document.getElementById('mwsheet'); if (old) old.parentNode.removeChild(old);
+    var others = '';
+    if (b.others && b.others.length) {
+      others = '<div class="mw-others"><b>أقوال أخرى في المسألة</b>';
+      for (var j = 0; j < b.others.length; j++) {
+        var x = b.others[j];
+        others += '<div class="mw-oth"><div class="mw-who">' + esc(x.who || '') + '</div>' +
+          '<div class="mw-ot">' + esc(x.t || '') + '</div>' +
+          '<div class="mw-osrc">' + esc(x.src || '') + '</div></div>';
+      }
+      others += '</div>';
+    }
+    var h = '<div class="msheet on" id="mwsheet"><div class="ms-panel">' +
+      '<div class="ms-head"><h2>عرض</h2><button class="ms-x" onclick="App.mwClose()">إغلاق</button></div>' +
+      '<div class="mw-k">' + esc(b.k) + '</div>' +
+      '<div class="mw-t">' + esc(b.t) + '</div>' +
+      (b.who ? '<div class="mw-who">القائل: ' + esc(b.who) + '</div>' : '') +
+      (b.mf ? '<div class="mw-mf">متفق عليه · ' + esc(b.mf) + '</div>' : '') +
+      (b.q ? '<div class="mw-q">السؤال: ' + esc(b.q) + '</div>' : '') +
+      '<div class="mw-a">' + esc(b.a) + '</div>' +
+      others +
+      '<div class="mw-meta"><span class="mw-sh">' + esc(b.sh) + '</span>' +
+      '<span class="mw-src" data-lat>' + esc(b.src) + '</span>' +
+      '<span class="mw-d" data-lat>' + esc(b.d) + '</span></div>' +
+      '<button class="btn btn-primary" style="margin-top:12px" onclick="App.mwOpen(' + i + ')">افتح الأصل</button>' +
+      '</div></div>';
+    document.body.insertAdjacentHTML('beforeend', h);
+    var p = document.querySelector('#mwsheet .ms-panel'); if (p) p.scrollTop = 0;
+  };
+  V16API.mwClose = function () { var o = document.getElementById('mwsheet'); if (o) o.parentNode.removeChild(o); };
   V16API.mwOpen = function (i) {
     var L = mwFiltered(), b = L[i]; if (!b) return;
     try { if (window.Android && Android.openUrl) { Android.openUrl(b.u); return; } } catch (e) {}
