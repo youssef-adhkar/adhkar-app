@@ -10144,8 +10144,20 @@
     });
     return VPCAP;
   }
+  /* v20.28: التوقيت الحقيقي لكل كلمة لسه مش متاح لكل القرّاء. القارئ اللي مالوش
+     توقيت متحقق بيتقفل له تصدير الفيديو برسالة واضحة، بدل ما يتعمل ملف صورة
+     ساكنة وصوت (المسار القديم كان بيعمل كده). القائمة بتكبر قارئ قارئ لما
+     التوقيت يتأكد. */
+  var VP_TIMED = { minshawi: 1, minshawiM: 1, basitM: 1, sudais: 1, shaatree: 1, alafasy: 1, rifai: 1, shuraym: 1 };
+  function vpGate() {
+    var r = vsRec();
+    if (r && VP_TIMED[r.id]) return true;
+    toast('توقيت الكلمات مع ' + ((r && r.n) ? r.n : 'هذا القارئ') + ' لسه بيتجهّز. الفيديو هيتفتح أول ما يخلص، وتقدر تسمع التلاوة أو تشارك الصوت دلوقتي.');
+    return false;
+  }
   function vpShareTap() {
     if (VP.busy) return;
+    if (!vpGate()) return;
     vpCap().then(function (c) {
       if (!c.mp4) {
         toast('هذا الجهاز لا يدعم تجهيز الفيديو داخل التطبيق، جارٍ تجهيزه بالطريقة القديمة…');
