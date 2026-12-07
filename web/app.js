@@ -10741,6 +10741,18 @@ var VPR = {
       window.__vpStage = 'encode:' + (vc && vc.codec);
       if (!vc) throw new Error('no-codec');
       window.__vpContainer = vc.mp4 ? 'mp4' : 'webm';
+      /* v20.36: المسار البرمجي (مفيش H.264 هاردوير على الجهاز) ما يقدرش على
+         ١٠٨٠×١٩٢٠ بـ٦٠ إطار: الطابور بيفضل مليان والتصدير ما بيخلصش. بننزّل
+         المقاس والإطارات على المسار البرمجي بس، والهاردوير بيفضل زي ما هو. */
+      if (!vc.mp4) {
+        W = (VS.size === '1:1') ? 720 : 720;
+        H = (VS.size === '1:1') ? 720 : 1280;
+        FPS = 30;
+        N = Math.max(2, Math.round(durMs / 1000 * FPS));
+        cv.width = W; cv.height = H;
+        ctx = cv.getContext('2d', { alpha: false });
+        window.__vpScaled = W + 'x' + H + '@' + FPS;
+      }
       /* v20.24: خلفية وكادر لكل آية، لأن الكارت بيحمل نص الآية نفسها */
       var bases = [], geoms = [], timesArr = [], k2;
       for (k2 = 0; k2 < plan.length; k2++) {
@@ -10873,6 +10885,7 @@ var VPR = {
     });
   }
   window.__vpExport = vpExportClip;
+  window.__vpEnc = vpEncode;
   /* DEBUG HOOK (remove before release): render one still of a preset for design review */
   window.__vpStill = function (theme, k, tms) {
     var d = VP.data; if (!d || !d.segs || !d.segs.length) return null;
