@@ -1867,3 +1867,10 @@ html[data-theme="night"] #viewer .mpage .mtext{background:linear-gradient(180deg
 .bs-t{font-weight:700;font-size:1.02rem;margin-bottom:6px}
 .bs-d{font-size:.86rem;opacity:.75;margin-bottom:8px;line-height:1.6}
 .bc-err{margin:6px 0 0;color:#f0a8a8;font-size:.72rem;line-height:1.35}
+.mw-card{margin-bottom:10px}
+.mw-k{display:inline-block;font-size:.7rem;padding:2px 9px;border-radius:999px;border:1px solid rgba(214,178,94,.35);color:#e8d9a8;margin-bottom:6px}
+.mw-t{font-weight:700;font-size:1rem;line-height:1.6;margin-bottom:6px}
+.mw-q{font-size:.86rem;opacity:.8;line-height:1.8;margin-bottom:6px}
+.mw-a{font-size:.92rem;line-height:1.95;margin-bottom:8px}
+.mw-f{display:flex;flex-wrap:wrap;gap:8px;font-size:.74rem;opacity:.8;margin-bottom:8px}
+.mw-src,.mw-d{direction:ltr;unicode-bidi:isolate}

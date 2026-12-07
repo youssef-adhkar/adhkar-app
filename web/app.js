@@ -555,6 +555,7 @@
     else if (S.screen === 'nawawi') renderNawawi();
     else if (S.screen === 'names') renderNames();
     else if (S.screen === 'mawaqif') renderMawaqif();
+    else if (S.screen === 'mawsuah') renderMawsuah();
     else renderSettings();
     var m = $('#main');
     if (m) {
@@ -706,7 +707,7 @@
       ['qsearch','بحث القرآن','quote'],['coach','مدرّب الحفظ','cap'],['qibla','القبلة','compass'],['friday','الجمعة','mosque'],
       ['ramadan','رمضان','crescent'],['cal','التقويم','calendar'],['prophets','الأنبياء','leaf'],['nawawi','الأربعون','list'],
       ['riyad','رياض الصالحين','book'],['names','الأسماء','star'],['duas','أدعية','heart'],['mawaqif','المواقف','flag'],
-      ['stats','إنجازاتي','chart'],['sec','سجل الدخول','lock'],['search','بحث','search']];
+      ['stats','إنجازاتي','chart'],['sec','سجل الدخول','lock'],['search','بحث','search'],['mawsuah','الموسوعة','quote']];
     h += '<div class="card"><div class="card-head"><h2>الأدوات</h2><span class="chip-count">' + ar(T1.length) + ' أداة</span></div><div class="tools tools-lg">';
     for (var ti = 0; ti < T1.length; ti++) h += tl(T1[ti][0], T1[ti][1], T1[ti][2]);
     h += '</div></div>';
@@ -8010,6 +8011,61 @@
   };
   for (var _k13 in V13API) window.App[_k13] = V13API[_k13];
   for (var _k14 in V14API) window.App[_k14] = V14API[_k14];
+
+  /* v20.17: الموسوعة — نصوص منقولة بنصها، بمصدرها وتاريخها ورابطها */
+  var MW = { q: '', cat: 'الكل', lim: 12 };
+  function mwAll() { return window.MAWSUAH || []; }
+  function mwCats() {
+    var L = mwAll(), out = ['الكل'], i;
+    for (i = 0; i < L.length; i++) if (out.indexOf(L[i].k) < 0) out.push(L[i].k);
+    return out;
+  }
+  function mwFiltered() {
+    var L = mwAll(), q = normAr(MW.q || ''), out = [], i, b;
+    for (i = 0; i < L.length; i++) {
+      b = L[i];
+      if (MW.cat !== 'الكل' && b.k !== MW.cat) continue;
+      if (q && normAr((b.t || '') + ' ' + (b.q || '') + ' ' + (b.a || '') + ' ' + (b.k || '')).indexOf(q) < 0) continue;
+      out.push(b);
+    }
+    return out;
+  }
+  function mwList() {
+    var L = mwFiltered(), lim = MW.lim || 12, h = '', i, b;
+    if (!L.length) return '<div class="bk-empty"><div class="bk-emi">❏</div><b>لا يوجد شيء بهذا الاسم</b><em>جرّب كلمة أخرى</em></div>';
+    for (i = 0; i < Math.min(L.length, lim); i++) {
+      b = L[i];
+      h += '<div class="card mw-card">' +
+        '<div class="mw-k">' + esc(b.k) + '</div>' +
+        '<div class="mw-t">' + esc(b.t) + '</div>' +
+        (b.q ? '<div class="mw-q">السؤال: ' + esc(b.q) + '</div>' : '') +
+        '<div class="mw-a">' + esc(b.a) + '</div>' +
+        '<div class="mw-f"><span>' + esc(b.sh) + '</span><span class="mw-src" data-lat>' + esc(b.src) + '</span><span class="mw-d" data-lat>' + esc(b.d) + '</span></div>' +
+        '<button class="btn btn-ghost btn-wide" onclick="App.mwOpen(' + i + ')">افتح الأصل</button>' +
+        '</div>';
+    }
+    if (L.length > lim) h += '<button class="bk-more" onclick="App.mwMore()">عرض المزيد · باقي ' + ar(L.length - lim) + '</button>';
+    return h;
+  }
+  function renderMawsuah() {
+    var cats = mwCats(), L = mwAll(), h = '', i;
+    h += '<div class="screen"><div class="card bk-head"><div class="card-head"><h2>الموسوعة</h2><span class="chip-count">' + ar(L.length) + ' قول</span></div>' +
+      '<div class="muted">أقوال وأحكام منقولة بنصها من مصادرها، ومع كل واحد الجهة والمصدر والتاريخ ورابط الأصل. مفيش تلخيص ولا صياغة من عندنا.</div>' +
+      '<input id="mwq" class="tin bk-q" placeholder="ابحث في الموسوعة" value="' + esc(MW.q) + '" oninput="App.mwQ(this.value)">' +
+      '<div class="bk-cats">';
+    for (i = 0; i < cats.length; i++) h += '<button class="chip' + (MW.cat === cats[i] ? ' on' : '') + '" onclick="App.mwCat(\'' + esc(cats[i]) + '\')">' + esc(cats[i]) + '</button>';
+    h += '</div></div><div id="mwlist">' + mwList() + '</div></div>';
+    $('#main').innerHTML = h;
+  }
+  V16API.mwQ = function (v) { MW.q = v; MW.lim = 12; var g = document.getElementById('mwlist'); if (g) g.innerHTML = mwList(); };
+  V16API.mwCat = function (c) { MW.cat = c; MW.lim = 12; renderMawsuah(); };
+  V16API.mwMore = function () { MW.lim = (MW.lim || 12) + 12; var g = document.getElementById('mwlist'); if (g) g.innerHTML = mwList(); };
+  V16API.mwOpen = function (i) {
+    var L = mwFiltered(), b = L[i]; if (!b) return;
+    try { if (window.Android && Android.openUrl) { Android.openUrl(b.u); return; } } catch (e) {}
+    try { window.open(b.u, '_blank'); } catch (e) {}
+  };
+
   for (var _k15 in V15API) window.App[_k15] = V15API[_k15];
   for (var _k16 in V16API) window.App[_k16] = V16API[_k16];
   for (var _k16b in V16B) window.App[_k16b] = V16B[_k16b];
