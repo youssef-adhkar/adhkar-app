@@ -9,7 +9,7 @@
   overflow:hidden !important; box-sizing:border-box;
 }
 #viewer .mtext{
-  font-family:'Amiri Quran','Quran Naskh',serif !important;
+  font-family:var(--mushaf) !important;
   font-size:var(--mfs,1.56rem) !important;
   line-height:2.02 !important;
   color:#1b1a14;
@@ -66,7 +66,7 @@
   font-family:var(--head); font-size:.9rem; font-weight:700; color:#5d4a10;
 }
 #viewer .mtext .bsm{
-  text-align:center; font-family:'Amiri Quran',serif; font-size:1.22rem;
+  text-align:center; font-family:var(--mushaf); font-size:1.22rem;
   color:#2b2515; margin:0 0 10px;
 }
 #viewer .mtext .w.saj{ color:#9c6f1f; }

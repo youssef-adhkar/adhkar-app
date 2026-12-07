@@ -859,7 +859,9 @@ html[data-theme="night"] .cal-c.eid,html[data-theme="amoled"] .cal-c.eid{backgro
 .cal-c i{bottom:3px}
 
 /* ================= v12 ================= */
-:root{--quran:'Quran Naskh','Amiri Quran','Amiri',serif; --head:'El Messiri','Cairo',sans-serif; --num:'Reem Kufi','Cairo',sans-serif}
+:root{/* v20.55: the mushaf page and the ayah cards share one typeface now.
+   Flip this single line back to 'Amiri Quran','Quran Naskh',serif to return. */
+--mushaf:'Quran Naskh','Amiri Quran','Amiri',serif; --quran:'Quran Naskh','Amiri Quran','Amiri',serif; --head:'El Messiri','Cairo',sans-serif; --num:'Reem Kufi','Cairo',sans-serif}
 .card-head h2,.brand-name,.splash-name,h1,h3,.setup-hero h1{font-family:var(--head);font-weight:700;letter-spacing:0}
 .ring .val,.chip-count,.pn,.pnum,.vpage,.perm-on,.pstat,.tin,.tcount,.big-num,.cnt,.stat-n,.clock,.ptime,.next-time{font-family:var(--num);font-variant-numeric:normal}
 .tayah,.mtext,.ayah-text,.qtext{font-family:var(--quran)}
