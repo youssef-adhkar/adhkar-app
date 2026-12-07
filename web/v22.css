@@ -543,3 +543,13 @@ html[data-paper="dark"] #viewer .mtext .an{ border-color:rgba(214,178,94,.45) !i
 .ms-mrow.off{opacity:.45;cursor:default}
 .ms-mname{font-size:.95rem}
 .ms-mcnt{font-size:.8rem;color:#E9CB7B}
+
+/* مفيش أثر ضغط رمادي بيفضل على زرار في شاشة تاتش */
+*{-webkit-tap-highlight-color:transparent}
+.nav button:focus:not(:focus-visible){background:transparent;box-shadow:none}
+@media (hover:hover){ .nav button:hover{filter:brightness(1.06)} }
+/* مساحة تحت آخر عنصر في أي شاشة فيها الشريط السفلي */
+#main .screen{padding-bottom:calc(152px + env(safe-area-inset-bottom,0px))!important}
+/* سويتش «مقفول» يبان مقفول مش معطّل */
+.sw{opacity:1}
+.sw:not(.on){border-color:rgba(233,203,123,.45)}
