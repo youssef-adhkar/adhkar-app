@@ -58,3 +58,22 @@ A full 30-chapter run needs about five minutes of harness time (10 s per chapter
 - Same test on the 20.33 assets: start=0 del=0, nothing downloaded and nothing cleaned. That is the wedge he saw.
 - Harness hygiene: kill leftover Chrome between runs. 125 zombie browsers took the load average to 18 and made a 30-chapter run look like 1 chapter per call.
 - Still owed: the video measurement path (3 s 1080p60: frames pushed, whether flush resolved, elapsed).
+
+## F5 answered: how the app writes a file to public storage
+
+- `Bridge.saveBackupFile(String)` posts to `MainActivity.saveBackupFile(String)` on the UI thread. That is the system create-document flow (the user picks the folder), already working for backups. It is not a MediaStore write, and it does not return a path.
+- `Bridge.openBackupFile()` posts a runnable (`Bridge$22`) that opens a document picker.
+- There is no MediaStore method in `Bridge`. A "save the video to Downloads/Movies and show the folder" button needs a new native method (MediaStore.Downloads insert + write + return the public path), added in smali and built the same way as the other native edits. The create-document flow is the fallback that needs no native change.
+
+## v20.35 (versionCode 78, sha256 366ed956…221570)
+
+Measurement screen in settings: version and code, raw `dlHas('ch-01.json.gz')`, `dlStatus` during an attempt, storage quota and usage, the ch-01 download with bytes/entries/ms and the error text, and a 3 s 1080p60 encode with the codec, frames pushed, whether flush resolved and the elapsed time, plus a copy button.
+
+Harness run of the screen itself: card renders, button wired, `dlHas` returns `""`, ch-01 3,444,138 B → 7,563,227 chars → 2,245 entries (expected 2,245) in 454 ms, encode codec `vp09.00.41.08`, 180 frames pushed, flush resolved, 3,987 ms. A software VP9 encode of 3 s of 1080p60 taking 4 s is a strong candidate for the stall on his phone; his own numbers decide.
+
+## Next run
+
+1. Read his diagnostics output when it arrives (that is the whole point of 20.35). Until it arrives, do not change the encyclopedia mechanism again.
+2. Save-to-device: add the MediaStore native method, then the button, the folder path and the open-folder button. Share becomes secondary.
+3. Byte-level progress from `dlStatus` on the encyclopedia card.
+4. Then the audit batch order.
