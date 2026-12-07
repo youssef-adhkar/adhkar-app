@@ -4426,7 +4426,40 @@
     if (!it) { AUD.nx = null; return; }
     if (!AUD.nx) { AUD.nx = new Audio(); AUD.nx.preload = 'auto'; }
     if (AUD.nx.src !== it.url) { try { AUD.nx.src = it.url; AUD.nx.load(); } catch (e) {} }
+    audMeasure(it.url);
   }
+  /* v20.28: ملفات الآيات بتبدأ بسكتة قصيرة، والسكتة دي هي اللي بتتسمع كقطع بين كل
+     آية واللي بعدها. بنقيس أول لحظة صوت في الملف مرة واحدة ونبدأ التشغيل منها،
+     فالصوت يفضل متصل من غير ما نغيّر التسجيل ولا نقص منه حاجة. */
+  var AUD_ONSET = {}, AUD_MEAS = {};
+  function audMeasure(url) {
+    if (AUD_ONSET[url] !== undefined || AUD_MEAS[url]) return;
+    AUD_MEAS[url] = 1;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC || !window.fetch || !url || url.indexOf('file://') === 0) return;
+    fetch(url).then(function (r) { return r.arrayBuffer(); }).then(function (b) {
+      var ac = new AC();
+      ac.decodeAudioData(b, function (buf) {
+        var ch = buf.getChannelData(0), n = ch.length, i, pk = 0;
+        for (i = 0; i < n; i += 16) { var v = ch[i] < 0 ? -ch[i] : ch[i]; if (v > pk) pk = v; }
+        var th = pk * 0.02;
+        for (i = 0; i < n; i++) { var w = ch[i] < 0 ? -ch[i] : ch[i]; if (w > th) break; }
+        AUD_ONSET[url] = i / buf.sampleRate;
+        try { ac.close(); } catch (e) {}
+      }, function () { AUD_ONSET[url] = 0; try { ac.close(); } catch (e) {} });
+    }).catch(function () { AUD_ONSET[url] = 0; });
+  }
+  function audSeekOnset(el, url) {
+    audMeasure(url);
+    var o = AUD_ONSET[url];
+    if (o === undefined) return;
+    var at = Math.max(0, o - 0.02);
+    if (at <= 0.02) return;
+    var set = function () { try { el.currentTime = at; } catch (e) {} };
+    if (el.readyState >= 1) set();
+    else el.addEventListener('loadedmetadata', function h() { el.removeEventListener('loadedmetadata', h); set(); });
+  }
+
   function audBar() {
     var b = document.getElementById('audbar');
     if (!b) { b = document.createElement('div'); b.id = 'audbar'; b.className = 'audbar'; document.body.appendChild(b); }
@@ -4555,6 +4588,7 @@
     var it = AUD.list[i]; if (!it) return;
     var e = audEl();
     e.src = it.url;
+    audSeekOnset(e, it.url);
     AUD.label = it.label || '';
     audMark(it.p ? { p: it.p, a: it.a } : null);
     var pr = e.play();
@@ -4602,6 +4636,7 @@
       var old = AUD.el;
       AUD.el = AUD.nx; AUD.nx = null;
       audBind(AUD.el);
+      audSeekOnset(AUD.el, it.url);
       AUD.idx = i;
       if (it.label) AUD.label = it.label;
       audMark(it.p ? { p: it.p, a: it.a } : null);
