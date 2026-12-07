@@ -46,3 +46,7 @@ Read from the published APK's `Bridge.smali`:
 1. Make the harness log to disk, then run the 30-chapter test on 20.34 (clean, then with stale files) and record the counts.
 2. Diagnostics screen in settings: HTTP status, bytes, elapsed, whether progress fired; frames pushed, flush resolved, elapsed for a 3 s 1080p60 clip; WebView version.
 3. Read `saveBackupFile`/`openBackupFile`, then add the save-to-device button with the folder path and an open-folder button.
+
+## Harness resume (added after the 20.34 measurement)
+
+A full 30-chapter run needs about five minutes of harness time (10 s per chapter in headless Chrome; 9 of 30 completed in 95 s, monotonic, zero errors). One call is capped at 120 s, so the run is now resumable: pass `PROFILE=/tmp/cdp/ud-mw-main` and the browser profile (and its IndexedDB) survives between calls, so each call skips the chapters already stored and continues. Three or four calls finish the set, and the counts land in `/tmp/h34.progress`.
