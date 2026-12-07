@@ -720,6 +720,7 @@
         '<span>الإمساك ' + fmtTime(t.imsak) + '</span><i>·</i><span>الثلث الأخير ' + fmtTime(t.lastThird) + '</span></div>' : '') +
       '</div>';
     h += seasonCard();
+    h += monthChip();
     h += '<div class="v20-quick">' +
       '<button class="v20-q" onclick="App.go(\'mushaf\')">' + icon('book', 22) + '<span>المصحف</span></button>' +
       '<button class="v20-q" onclick="App.go(\'tasbih\')">' + icon('beads', 22) + '<span>السبحة</span></button>' +
@@ -2135,6 +2136,13 @@
     try { buzz(12); } catch (e) {}
     render();
   }
+  /* شريحة الشهر الهجري الحالي: بتظهر طول السنة، ولو الشهر مالوش بنود مش بتظهر */
+  function monthChip() {
+    var m = ''; try { m = hijriParts().month || ''; } catch (e) {}
+    var n = shownMonthCount(m);
+    if (!n || !m) return '';
+    return '<div class="mchip-w"><button class="chip on mchip" onclick="App.openMonth(\'' + esc(m) + '\')">أذكار وأسنّة ' + esc(m) + ' · ' + ar(n) + '</button></div>';
+  }
   function seasonCard() {
     var sk = seasonSkin();
     if (sk === 'friday') {
@@ -2180,10 +2188,12 @@
 
   /* أذكار وأسنّة الشهر الهجري: كل بند من حديث في التطبيق نفسه */
   var _hadMap = null;
+  var _hadMapN = -1;
   function hadMap() {
-    if (_hadMap) return _hadMap;
-    _hadMap = {}; var h = HAD();
-    for (var i = 0; i < h.length; i++) _hadMap[h[i].no] = h[i];
+    var h = HAD();
+    if (_hadMap && _hadMapN === h.length) return _hadMap;
+    _hadMap = {}; for (var i = 0; i < h.length; i++) _hadMap[h[i].no] = h[i];
+    _hadMapN = h.length;
     return _hadMap;
   }
   function shownMonthCount(name) {

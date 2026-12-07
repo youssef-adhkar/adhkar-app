@@ -537,3 +537,5 @@ html[data-paper="dark"] #viewer .mtext .an{ border-color:rgba(214,178,94,.45) !i
 .ms-isn.on{display:block}
 /* كارت الموسم: شريحة المحتوى واخدة مكان السهم، فالسهم بيتشال من الكارت ده */
 .card.sea .acc-ch{display:none!important}
+.mchip-w{display:flex;justify-content:flex-start;margin:8px 2px 0}
+.mchip{font-size:.84rem}
