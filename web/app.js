@@ -9392,6 +9392,7 @@
       }
       VP.els = ay.querySelectorAll('.vpw');
       VP.tmk = '';
+      try { vpPrevSetup(); } catch (e) { VP.pvCv = null; }
     }
     var lb = document.getElementById('vpLbl');
     if (lb) lb.innerHTML = seg.label ? '<span class="vpnum">' + esc(seg.label) + '</span>' : '';
@@ -9459,6 +9460,35 @@
     }
     return out;
   }
+  /* v20.28: المعاينة بقت هي الفريم نفسه. نفس vpBase و vpFrame اللي المرمّز بيرسم بيهم،
+     بمقاس الكارت، فمفيش شكلين لنفس الحالة. */
+  function vpPrevSetup() {
+    var d = VP.data; if (!d || !d.segs) return;
+    var seg = d.segs[VP.i]; if (!seg) return;
+    var mid = document.querySelector('#vplay .vp-mid'); if (!mid) return;
+    var cv = document.getElementById('vpCv');
+    if (!cv) {
+      cv = document.createElement('canvas'); cv.id = 'vpCv';
+      cv.style.cssText = 'display:block;width:100%;height:auto;border-radius:16px';
+      mid.insertBefore(cv, mid.firstChild);
+    }
+    var W = 540, H = (VS.size === '1:1' ? 540 : 960);
+    if (cv.width !== W) { cv.width = W; cv.height = H; }
+    var words = [], j;
+    for (j = 0; j < seg.words.length; j++) words.push(seg.text.slice(seg.words[j][0], seg.words[j][1]));
+    var base = document.createElement('canvas'); base.width = W; base.height = H;
+    VP.pvBase = base;
+    VP.pvGeom = vpBase(base, W, H, d, seg, words, d.theme || 'night');
+    VP.pvWords = words; VP.pvSeg = seg; VP.pvCv = cv;
+    VP.pvCtx = cv.getContext('2d', { alpha: false });
+    var v = document.getElementById('vplay'); if (v) v.classList.add('vp-canvas');
+  }
+  function vpPrevDraw(t) {
+    if (!VP.pvCtx || !VP.pvGeom) return;
+    var seg = VP.pvSeg, times = VP.tm || [], i, active = -1;
+    for (i = 0; i < times.length; i++) if (times[i] && t >= times[i][0] && t < times[i][1]) { active = i; break; }
+    vpFrame(VP.pvCtx, VP.pvBase, VP.pvGeom, VP.pvWords, active, t, seg.dur, times, t, 1);
+  }
   function vpTick() {
     var d = VP.data; if (!d || !VP.on) return;
     var seg = d.segs[VP.i]; if (!seg) return;
@@ -9478,6 +9508,7 @@
         if (i === cur) els[i].classList.add('on'); else els[i].classList.remove('on');
       }
     }
+    if (VP.pvCv) { try { vpPrevDraw(t); } catch (e) {} }
     var ay = document.getElementById('vpAyah');
     if (ay) {
       if (t > dur - 380) ay.classList.remove('in');

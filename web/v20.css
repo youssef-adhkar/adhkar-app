@@ -863,3 +863,5 @@ html[data-theme="day"] .chip-count{color:#8A6520!important}
 .vplay.th-dusk{--vpb1:#0D2B2E;--vpb2:#3A1F3D;--vptx:#F2E9D2;--vpgold:#D8B463;--vpsub:#C0A9BE}
 .vplay .vp-glow{background:radial-gradient(circle,rgba(216,180,99,.10),transparent 62%)}
 .vplay.day .vp-glow,.vplay.th-mushaf .vp-glow{background:radial-gradient(circle,rgba(255,255,255,.55),transparent 62%)}
+/* v20.28: لما المعاينة ترسم الفريم الحقيقي، عناصر الكارت القديمة بتختفي */
+.vplay.vp-canvas .vp-ayah,.vplay.vp-canvas .vp-lbl,.vplay.vp-canvas .vp-head,.vplay.vp-canvas .vp-frame,.vplay.vp-canvas .vp-glow{display:none!important}
