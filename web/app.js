@@ -8790,7 +8790,7 @@
          at a still screen. */
       clearTimeout(v17wdT);
       v17wdT = setTimeout(function () {
-        toast('الفيديو: المُرمِّز ما ردّش خلال ١٢ ثانية — جرّب «شارك صورة» أو قلّل عدد الآيات');
+        toast('الفيديو: التسجيل ما ردّش خلال ١٢ ثانية — جرّب «شارك صورة» أو قلّل عدد الآيات');
       }, 12000);
     });
   }
@@ -11161,8 +11161,9 @@ var VPR = {
   /* v20.34: اسم آخر خطوة وصلها التصدير، بالعربي، من غير كلام مطوّرين */
   function vpStageName() {
     var s = String(window.__vpStage || ''), n = window.__vpN, N = window.__vpFrames;
-    var m = { 'audio-pick': 'تجهيز الصوت', 'font': 'تحميل خط الآيات', 'codec': 'اختيار طريقة الترميز',
-      'audio': 'تجهيز الصوت', 'mux': 'تجميع الملف', 'encode': 'ترميز الفيديو' };
+    var m = { 'audio-pick': 'تجهيز الصوت', 'font': 'تحميل خط الآيات', 'codec': 'تجهيز طريقة التسجيل',
+      'audio': 'تجهيز الصوت', 'mux': 'تجميع الملف', 'encode': 'كتابة الفيديو',
+      'rec': 'التسجيل', 'save': 'حفظ الملف' };
     var k = s.split(':')[0], nm = m[k] || 'بداية التصدير';
     if (k === 'encode' && typeof n === 'number' && N) return nm + ' — إطار ' + ar(n + 1) + ' من ' + ar(N);
     return nm;
@@ -11225,7 +11226,7 @@ var VPR = {
     if (!actx || !dest || !el) { toast('ما قدرتش أوصّل صوت التلاوة بالتسجيل، فمفيش فيديو اتبعت.'); return; }
     var rec;
     try { rec = new MediaRecorder(st, { mimeType: mime, videoBitsPerSecond: 3000000 }); }
-    catch (e) { try { actx.close(); } catch (x) {} toast('المُرمِّز ما قبلش يبدأ التسجيل'); return; }
+    catch (e) { try { actx.close(); } catch (x) {} toast('التسجيل ما بدأش. جرّب تاني.'); return; }
     var geoms = [], segStart = [], tot = 0, k;
     try {
       /* v20.42: نفس حساب مدة الآية اللي المسار القديم كان بيستخدمه، عشان الصورة
@@ -11287,7 +11288,7 @@ var VPR = {
       vpRecStop('');
     }
     rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
-    rec.onerror = function () { VP.busy = false; fail('المُرمِّز وقف في النص. مفيش فيديو اتبعت.'); };
+    rec.onerror = function () { VP.busy = false; fail('التسجيل وقف في النص. مفيش فيديو اتبعت.'); };
     rec.onstop = function () {
       try { if (actx) actx.close(); } catch (e) {}
       VP.busy = false;
@@ -11300,6 +11301,7 @@ var VPR = {
         var b64 = String(fr.result || '').split(',')[1] || '';
         var ext = mime.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
         var nm = 'sakinah-' + Date.now() + '.' + ext;
+        window.__vpStage = 'save';
         var r = '';
         try { r = String(n.saveVideo(nm, b64, mime.split(';')[0]) || ''); } catch (e) { r = 'ERR|call|' + e; }
         window.__vpSave = String(r || '');
@@ -11325,10 +11327,11 @@ var VPR = {
       } else fr.readAsDataURL(blob);
     };
     document.addEventListener('visibilitychange', function () {
-      if (VP_REC.on && document.hidden) fail('التسجيل وقف لأن التطبيق خرج من الشاشة. سيب التطبيق مفتوح وجرّب تاني.');
+      if (VP_REC.on && document.hidden) fail('وقف التسجيل لأن التطبيق خرج من الشاشة. سيبه مفتوح وجرّب تاني.');
     });
     try { if (n.keepOn) n.keepOn(true); } catch (e) {}
     start = Date.now();
+    window.__vpStage = 'rec';
     rec.start(250);
     if (lab) lab.textContent = 'بنسجّل…';
     playSeg(0);
@@ -11385,7 +11388,7 @@ var VPR = {
          معناه إن التخصص والخط والمقاس اللي اختارهم ما بيتنفذوش، والفيديو يطلع واحد
          كل مرة. لو الصفحة مش قادرة، بنقول الحقيقة بدل ما نطلّع فيديو غلط. */
       if (!c.mp4) {
-        toast('تجهيز الفيديو جوه التطبيق مش متاح على الجهاز ده دلوقتي. اللي اخترته محفوظ، ومش هطلع فيديو مش هو اللي شوفته.');
+        toast('تجهيز الفيديو جوه التطبيق مش متاح على الجهاز ده دلوقتي. اللي اخترته محفوظ، ومش هطلع فيديو غير اللي شوفته.');
         return;
       }
       /* v20.34: حارس على التصدير كله. أي تعليق، مهما كان سببه، بينتهي برسالة
@@ -11409,7 +11412,7 @@ var VPR = {
         if (r && r.err === 'no-aac') {
           /* v20.37: مفيش AAC على الجهاز، فمفيش mp4 من الصفحة. بنجهّزه بمُرمِّز الجهاز
              بدل ما نسيب الوعد من غير تنفيذ. */
-          toast('الفيديو: بجهّزه بمُرمِّز الجهاز');
+          toast('الفيديو: بجهّزه على الجهاز');
           var first = (MS.list && MS.list.length) ? MS.list[0] : 1;
           v17nativeVideo(MS.p, first, SY.url);
           return;
