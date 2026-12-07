@@ -10662,6 +10662,12 @@ var VPR = {
           var blob = new Blob([out], { type: mime });
           var fr = new FileReader();
           return new Promise(function (res2) {
+            /* v20.33: مفيش onerror هنا كان معناه إن فشل قراءة الملف = صمت كامل:
+               الـPromise ما بتحلّش، ولا رسالة ولا مشاركة. */
+            fr.onerror = function () {
+              toast('الفيديو: قراءة الملف فشلت (' + Math.round(blob.size / 1048576 * 10) / 10 + ' ميجا)');
+              res2({ ok: 0, why: 'read' });
+            };
             fr.onload = function () {
               var b64 = String(fr.result || '');
               var lst = MS.list.slice().sort(function (x, y) { return x - y; });
