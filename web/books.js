@@ -1,6 +1,20 @@
-/* مكتبة الكتب — 312 كتاب عربي PDF من دار الإسلام (islamhouse.com)
-   كل رابط متحقق: HTTP 200 + application/pdf + حجم الملف (بتاريخ 2026-12-05) */
+/* مكتبة الكتب — 403 كتاب عربي PDF من دار الإسلام (islamhouse.com)
+   كل رابط متحقق: HTTP 200 + application/pdf + حجم الملف (بتاريخ 2026-12-07)
+   المتون الكلاسيكية السبعة المضافة (البخاري، مسلم، زاد المستقنع، بلوغ المرام، أخصر المختصرات،
+   الدلائل والإشارات، والأربعون النووية) اتأكد كل واحد منها بصفحة الكتاب على islamhouse. */
 window.BOOKS = [
+  { id:'72992', t:'صحيح البخاري', a:'محمد بن إسماعيل البخاري', c:'الحديث وشروحه', s:39049497,
+    u:'https://d1.islamhouse.com/data/ar/ih_books/single_01/ar_Sahih_AlBukhari.pdf' },
+  { id:'140676', t:'صحيح مسلم', a:'مسلم بن الحجاج القشيري النيسابوري', c:'الحديث وشروحه', s:48611486,
+    u:'https://d1.islamhouse.com/data/ar/ih_books/single_01/ar_Sahih_Muslim.pdf' },
+  { id:'2832686', t:'زاد المستقنع في اختصار المقنع', a:'شرف الدين الحجاوي', c:'الفقه', s:2165359,
+    u:'https://d1.islamhouse.com/data/ar/ih_books/single_010/ar-zad-almustaqnae-2832686-first-pp.pdf' },
+  { id:'2827180', t:'بلوغ المرام من أدلة الأحكام', a:'ابن حجر العسقلاني', c:'الحديث وشروحه', s:2925834,
+    u:'https://d1.islamhouse.com/data/ar/ih_books/single-03/ar-bulugh-almaram.pdf' },
+  { id:'2836698', t:'أخصر المختصرات', a:'محمد بن بدر الدين بن بلبان الحنبلي', c:'الفقه', s:5948832,
+    u:'https://d1.islamhouse.com/data/ar/ih_books/single_010/ar-akhsar-almokhtsrat.pdf' },
+  { id:'2836686', t:'الدلائل والإشارات على أخصر المختصرات', a:'أنس بن عادل اليتامى', c:'الفقه', s:14936526,
+    u:'https://d1.islamhouse.com/data/ar/ih_books/single_010/ar-dla2l.pdf' },
   { id:'2164', t:'رحمة للعالمين', a:'سعيد بن علي بن وهف القحطاني', c:'السيرة النبوية', s:7570099,
     u:'https://d1.islamhouse.com/data/ar/ih_books/single_01/ar_Mercy_to_Mankind.pdf' },
   { id:'2831211', t:'دروس من السيرة', a:'جمعية الدعوة والإرشاد وتوعية الجاليات بالزلفي', c:'السيرة النبوية', s:2989191,

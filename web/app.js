@@ -6072,8 +6072,9 @@
   function bkSheetClose() { var e = document.getElementById('bksheet'); if (e) e.classList.remove('on'); }
   /* v20.14: الشروح المتاحة لكل كتاب — روابط متحققة فقط، ولا شرح مولَّد */
   function sharhFor(b) {
-    var L = window.SHARH || [], t = normAr(b.t || '');
-    for (var i = 0; i < L.length; i++) if (t.indexOf(normAr(L[i].k)) >= 0) return L[i];
+    var L = window.SHARH || [], t = normAr(b.t || ''), i, k;
+    for (i = 0; i < L.length; i++) if (t === normAr(L[i].k)) return L[i];
+    for (i = 0; i < L.length; i++) { k = normAr(L[i].k); if (t.indexOf(k) === 0) return L[i]; }
     return null;
   }
   function sharhOpen(id) {
