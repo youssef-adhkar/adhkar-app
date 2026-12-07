@@ -2,3 +2,4 @@
 *.keystore
 *.apk
 local.properties
+notes/mwbulk/entries.jsonl
