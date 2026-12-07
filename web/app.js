@@ -4630,7 +4630,10 @@
     var inner = S.vtext
       ? '<div class="mpage txt' + still + (dir > 0 ? ' turnR' : dir < 0 ? ' turnL' : '') + '">' + textPageHTML(p) + '<div class="pnum">' + ar(p) + '</div>' + pageFootHTML(p, mode) + '</div>'
       : '<div class="mpage' + still + (dir > 0 ? ' turnR' : dir < 0 ? ' turnL' : '') + '"><img src="' + imgPath(p) + '" alt="صفحة ' + p + '" class="pld" data-pg="1" decoding="async" fetchpriority="high" onerror="App.imgFail(' + p + ')"><div class="pnum">' + ar(p) + '</div>' + pageFootHTML(p, mode) + '</div>';
-    vb.innerHTML = inner;
+    var _pre = null;
+    try { _pre = window.__mpAdopt ? window.__mpAdopt(p) : null; } catch (e7) { _pre = null; }
+    if (_pre) { vb.innerHTML = ''; vb.appendChild(_pre); }
+    else { vb.innerHTML = inner; }
     pagePrefetch(p + 1);
     vb.classList.toggle('zoomed', (parseFloat(load('mzoom', '1')) || 1) > 1.001);
     S.vdir = 0;
@@ -6314,7 +6317,10 @@
     var inner = S.vtext
       ? '<div class="' + cls + '">' + (linePageHTML(p) || textPageHTML(p)) + '<div class="pnum">' + ar(p) + '</div>' + pageFootHTML(p, mode) + '</div>'
       : '<div class="' + cls + ' imode"><div class="pwrap"><img src="' + imgPath(p) + '" alt="صفحة ' + p + '" class="pld" data-pg="1" decoding="async" fetchpriority="high" onerror="App.imgFail(' + p + ')"></div><div class="pnum">' + ar(p) + '</div>' + pageFootHTML(p, mode) + '</div>';
-    vb.innerHTML = inner;
+    var _pre = null;
+    try { _pre = window.__mpAdopt ? window.__mpAdopt(p) : null; } catch (e7) { _pre = null; }
+    if (_pre) { vb.innerHTML = ''; vb.appendChild(_pre); }
+    else { vb.innerHTML = inner; }
     pagePrefetch(p + 1);
     S.vdir = 0;
     vb.scrollTop = 0;
@@ -6337,6 +6343,9 @@
     }
     mfxGuard();
     if (mfxStale() || mlMode() === 'p90') { requestAnimationFrame(fitPage); setTimeout(fitPage, 140); }
+    /* v20.56: بعد ما الصفحة تستقر، جهّز اللي بعدها وهي مستخبية. ده اللي بيخلي
+       التقليب اللي مش سحب (الزرار) ياخد صفحة جاهزة بدل ما يبنيها من الأول. */
+    try { if (window.__mpPrefetch) setTimeout(window.__mpPrefetch, 280); } catch (e9) {}
     try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (S.viewer) fitPage(); }); } catch (e) {}
   };
 
@@ -12671,8 +12680,10 @@ var VPR = {
       var txt = pageAyahs(p).length > 0;
       var el = document.createElement('div');
       el.className = 'mpage mp-nei mp-drag' + (txt ? ' txt' : ' imode');
+      /* v20.56: the neighbour is built exactly the way the page will be shown,
+         line rows included, so a turn can adopt it as-is instead of rebuilding. */
       el.innerHTML = txt
-        ? textPageHTML(p) + '<div class="pnum">' + ar(p) + '</div>'
+        ? (linePageHTML(p) || textPageHTML(p)) + '<div class="pnum">' + ar(p) + '</div>'
         : '<div class="pwrap"><img src="' + imgPath(p) + '" alt=""></div><div class="pnum">' + ar(p) + '</div>';
       /* v20.28: القياس بياخد مكانه من لحظة لمس الإصبع، مش بعد ما نبني HTML الصفحة
          الجديدة — القراءة بعد البناء بتجبر المتصفح يعمل layout لكل الصفحة تاني. */
@@ -12740,6 +12751,26 @@ var VPR = {
       }
     }
     try { window.__mpPrefetch = function () { prefetchLater(); }; } catch (e5) {}
+    try { window.__mpPres = function () { var o = []; for (var kk in pres) if (pres.hasOwnProperty(kk)) o.push(kk + ':' + pres[kk].p); return o.join(','); }; } catch (e10) {}
+    /* v20.56: a turn that is not a drag (the next/previous buttons, a keyboard
+       turn, anything that calls vStep) adopts the page that is already prepared
+       and laid out, instead of throwing the page away and building it again. */
+    try {
+      window.__mpAdoptCount = 0;
+      window.__mpAdopt = function (p) {
+        for (var d in pres) if (pres.hasOwnProperty(d) && pres[d] && pres[d].p === p && pres[d].el && pres[d].el.parentNode) {
+          var o = pres[d]; delete pres[d]; window.__mpAdoptCount++;
+          var el = o.el;
+          el.className = 'mpage' + (el.querySelector('.mtext') ? ' txt' : ' imode');
+          el.style.position = ''; el.style.left = ''; el.style.top = '';
+          el.style.width = ''; el.style.height = ''; el.style.margin = '';
+          el.style.zIndex = ''; el.style.pointerEvents = ''; el.style.willChange = '';
+          el.style.transition = ''; el.style.transform = '';
+          return el;
+        }
+        return null;
+      };
+    } catch (e6) {}
     function prefetchLater() {
       if (preTimer) clearTimeout(preTimer);
       preTimer = setTimeout(function () { preTimer = 0; try { prefetchNow(); } catch (e1) {} }, 160);
@@ -12751,7 +12782,9 @@ var VPR = {
       var r = pg.getBoundingClientRect(), br = body.getBoundingClientRect();
       var g = br.left + ':' + br.top + ':' + br.width + ':' + r.width;
       NGEOM.r = r; NGEOM.br = br;
-      var want = {}, dirs = [1, -1], k;
+      /* v20.56: الصفحة اللي جاية بتتحضّر أول ما الصفحة تستقر. اللي فاتت بتستنى
+         وقت فراغ تاني، عشان تحضير صفحتين ورا بعض كان بيعمل وقفة محسوسة. */
+      var want = {}, dirs = window.__mpBack ? [1, -1] : [1], k;
       for (k = 0; k < 2; k++) {
         var d = dirs[k], np = nextPage(d);
         if (np === null) continue;
@@ -12760,6 +12793,16 @@ var VPR = {
         var el = buildNei(np);
         _selfApp = 0;
         el.style.transform = 'translate3d(0,0,0)';   /* يستنى تحت الصفحة الحالية، مش جنبها */
+        /* v20.56: المقاس بيتظبط وهو مستخبي، عشان الصفحة ما تظهرش بمقاس
+           وبعدين تنط لمقاسها الصح في أول إطار. */
+        try {
+          var pmt = el.querySelector('.mtext.mlines'), pmb = el.querySelector('.mpbody');
+          if (pmt && pmb && mlMode() === 'p90') {
+            el.classList.add('mlp90'); pmt.classList.add('mlp90');
+            var pbx = pmb.clientHeight;
+            if (pbx > 120) fitLines(pmt, pmb, pbx);
+          }
+        } catch (e3) {}
         want[d] = { p: np, el: el, d: d, w: r.width, g: g };
       }
       dropPre(want);
@@ -12769,7 +12812,18 @@ var VPR = {
       for (var _d in want) if (want.hasOwnProperty(_d)) _keep.push(want[_d].el);
       for (var _i = 0; _i < _all.length; _i++) if (_keep.indexOf(_all[_i]) < 0) _all[_i].parentNode.removeChild(_all[_i]);
       try { pg.style.zIndex = '2'; pg.style.willChange = 'transform'; } catch (e2) {}
+      clearTimeout(_backT);
+      if (!window.__mpBack && nextPage(-1) !== null) {
+        var _idx = S.viewerIdx;
+        _backT = setTimeout(function () {
+          if (dragging || raf || document.querySelector('.mp-dragging')) return;
+          if (!S.viewer || S.viewerIdx !== _idx) return;
+          window.__mpBack = 1;
+          try { prefetchNow(); } catch (e8) {} finally { window.__mpBack = 0; }
+        }, 450);
+      }
     }
+    var _backT = 0;
     function takePre(np, d) {
       var el = null;
       var g = NGEOM.br ? (NGEOM.br.left + ':' + NGEOM.br.top + ':' + NGEOM.br.width + ':' + (NGEOM.r ? NGEOM.r.width : 0)) : '';
