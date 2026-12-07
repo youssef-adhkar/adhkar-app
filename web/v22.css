@@ -508,3 +508,15 @@ html[data-paper="dark"] #viewer .mtext .an{ border-color:rgba(214,178,94,.45) !i
 .chips{padding-inline:14px}
 .suntabs{flex-wrap:wrap; overflow-x:visible; padding-inline:6px}
 .suntabs .chip{flex:0 1 auto}
+
+.msheet{position:fixed;inset:0;z-index:80;display:none;background:rgba(6,18,13,.55)}
+.msheet.on{display:flex;align-items:flex-end}
+.ms-panel{width:100%;max-height:86vh;overflow:auto;background:var(--card,#0F241B);border-radius:22px 22px 0 0;padding:14px 14px 24px;border-top:1.5px solid rgba(233,203,123,.6)}
+.ms-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.ms-head h2{font-size:1.05rem;margin:0}
+.ms-it{padding:12px 4px;border-bottom:1px solid rgba(233,203,123,.18)}
+.ms-h{font-weight:800;color:var(--gold,#E9CB7B);font-size:.9rem;margin-bottom:6px}
+.ms-t{font-size:1rem;line-height:2}
+.ms-m{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.ms-r{font-size:.78rem;opacity:.85}
+.ms-foot{font-size:.78rem;opacity:.75;margin-top:12px}

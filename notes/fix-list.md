@@ -29,3 +29,10 @@ One line per change, with its commit. Everything below is on main.
 
 ## Device-only, unverified
 Multi-ayah video export, share-as-hadith image, surah download. The native side is decompiled bytecode, so a native fault cannot be fixed in this tree.
+
+## أذكار وأسنّة الشهر (محتوى رمضان) — 49892aa+
+- `web/data/months.js` — جدول الشهور. كل بند = رقم حديث موجود بالفعل في كوربس التطبيق، فالنص والدرجة والمرجع هي نفسها اللي في شاشة السنة. مفيش نص مكتوب بإيدي ومفيش درجة مقدّرة، والضعيف بيتشال وقت العرض.
+- `web/app.js` — `openMonth`/`closeMonth`/`shownMonthCount`/`hadMap`، وزرار في هيدر كارت رمضان: «أذكار وأسنّة الشهر · ٧».
+- `web/v22.css` — شيت سفلي `.msheet` بارتفاع ٨٦٪، سطر ذهبي فوقه.
+- `web/season.css` — نص الشريحة غامق على الخلفية الذهبية.
+- إثبات: `ROWS {"items":7}`، سكرين `month_sheet.png` + `month_head2.png`.

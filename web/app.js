@@ -2164,7 +2164,7 @@
       var big, small, lbl;
       if (iftar - now > 0) { big = iftar; lbl = 'باقي للإفطار'; small = 'السحور لحد ' + fmtTime(t.fajr); }
       else { big = tm.fajr; lbl = 'باقي للسحور'; small = 'الإفطار ' + fmtTime(iftar); }
-      return '<div class="card sea"><div class="card-head"><h2>رمضان</h2><span class="chip-count">' + hijri() + '</span></div>' +
+      return '<div class="card sea"><div class="card-head"><h2>رمضان</h2><button class="chip on" onclick="App.openMonth()">أذكار وأسنّة الشهر · ' + ar(shownMonthCount()) + '</button></div>' +
         '<div class="sea-cd"><div class="sea-cdl">' + lbl + '</div><div class="sea-cdn" data-ts="' + big + '">' + countdown(big) + '</div>' +
         '<div class="sea-cds">' + small + '</div></div>' +
         '<div class="sea-two"><div><b>' + fmtTime(t.fajr) + '</b><span>السحور</span></div><div><b>' + fmtTime(iftar) + '</b><span>الإفطار</span></div></div>' +
@@ -2173,10 +2173,49 @@
         '<div class="sea-row" onclick="App.seasonTog(\'r\',\'qiyam\')"><div class="sea-t"><b>القيام</b><span>العشر الأواخر وقيام الليل</span></div><div class="sw' + (qiy ? ' on' : '') + '"></div></div>' +
         '<div class="sea-kh"><div class="sea-khl"><b>الختمة</b><span>' + ar(doneR) + ' من ' + ar(totalR) + ' صفحة</span></div>' +
         '<div class="sea-bar"><i style="width:' + Math.round(pctR * 100) + '%"></i></div></div>' +
-        '<button class="btn btn-ghost" style="margin-top:10px" onclick="App.go(\'adhkar\')">ورد رمضان · أذكار الصباح والمساء</button></div>';
+        '<button class="btn btn-ghost" style="margin-top:8px" onclick="App.go(\'adhkar\')">ورد رمضان · أذكار الصباح والمساء</button></div>';
     }
     return '';
   }
+
+  /* أذكار وأسنّة الشهر الهجري: كل بند من حديث في التطبيق نفسه */
+  var _hadMap = null;
+  function hadMap() {
+    if (_hadMap) return _hadMap;
+    _hadMap = {}; var h = HAD();
+    for (var i = 0; i < h.length; i++) _hadMap[h[i].no] = h[i];
+    return _hadMap;
+  }
+  function shownMonthCount() {
+    var m = ''; try { m = hijriParts().month || ''; } catch (e) {}
+    var l = (window.MONTHS || {})[m] || [], mp = hadMap(), n = 0;
+    for (var i = 0; i < l.length; i++) { var x = mp[l[i].h]; if (x && /^(صحيح|حسن)/.test(x.grade || '')) n++; }
+    return n;
+  }
+  function openMonth() {
+    var m = '';
+    try { m = hijriParts().month || ''; } catch (e) {}
+    var list = (window.MONTHS || {})[m] || [], mp = hadMap(), rows = '', shown = 0;
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i], x = mp[it.h];
+      if (!x) continue;
+      var g = x.grade || '';
+      if (!/^(صحيح|حسن)/.test(g)) continue;
+      shown++;
+      rows += '<div class="ms-it"><div class="ms-h">' + esc(it.t) + '</div>' +
+        '<div class="ms-t">' + esc(x.text) + '</div>' +
+        '<div class="ms-m"><span class="hbadge ' + (g.indexOf('صحيح') === 0 ? 'ok' : 'good') + '">' + esc(g) + '</span>' +
+        '<span class="ms-r">' + esc(x.ref || '') + '</span></div></div>';
+    }
+    var el = document.getElementById('msheet');
+    if (!el) { el = document.createElement('div'); el.id = 'msheet'; document.body.appendChild(el); }
+    el.className = 'msheet on';
+    el.innerHTML = '<div class="ms-panel"><div class="ms-head"><h2>أذكار وأسنّة ' + esc(m || 'الشهر') + '</h2>' +
+      '<button class="cbtn" onclick="App.closeMonth()">إغلاق</button></div>' +
+      '<div class="ms-body">' + (rows || '<div class="muted">مفيش محتوى مسجّل للشهر ده لسه.</div>') + '</div>' +
+      '<div class="ms-foot">كل بند منقول من حديث جوه التطبيق، بدرجته ومصدره. اللي درجته ضعيف ما بيتعرضش.</div></div>';
+  }
+  function closeMonth() { var el = document.getElementById('msheet'); if (el) el.className = 'msheet'; }
 
   function renderRamadan() {
     var k = parseInt(load('khatmaCount', '1'), 10) || 1;
@@ -8261,7 +8300,7 @@
     openSurah: openSurah, openPage: openPage, jumpPage: jumpPage, amin: amin,
     sunTab: setSunTab, sunCat: setSunCat, moreHadith: moreHadith, search: search,
     moreWird: moreWird, setWird: setWird, setMem: setMem, qsearch: qsearch, toggleTafsir: toggleTafsir,
-    setTheme: setTheme, seasonTog: seasonTog, themeNow: resolveTheme, openHadithFull: openHadithFull, closeHadithFull: closeHadithFull, testNotify: testNotify, openNotifySettings: openNotifySettings, openBattery: openBattery,
+    setTheme: setTheme, seasonTog: seasonTog, openMonth: openMonth, closeMonth: closeMonth, themeNow: resolveTheme, openHadithFull: openHadithFull, closeHadithFull: closeHadithFull, testNotify: testNotify, openNotifySettings: openNotifySettings, openBattery: openBattery,
     openLoc: openLoc, closeLoc: closeLoc, setCity: setCity, useDevice: useDevice, locFilter: locFilter,
     back: back, openAt: openAt, moreQ: moreQ, shareAyah: shareAyah, shareAyahImage: shareAyahImage, previewAyahImage: previewAyahImage, saveNote: saveNote,
     testMode: testMode, sahabi: sahabi, toggleHC: toggleHC, backupFile: backupFile, restoreFile: restoreFile, restoreFromText: restoreFromText,
