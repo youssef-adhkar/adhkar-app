@@ -52,6 +52,7 @@
         if (which === 'ghaz' && (S.screen === 'home' || S.screen === 'sunnah')) render();
         else if (which === 'naw' && (S.screen === 'nawawi' || S.screen === 'home')) render();
         else if (which === 'books' && (S.screen === 'books' || S.screen === 'lib')) render();
+        else if (which === 'mw' && S.screen === 'mawsuah') render();
       } catch (e) {}
     };
     document.body.appendChild(el);
@@ -8038,16 +8039,24 @@
       h += '<div class="card mw-card">' +
         '<div class="mw-k">' + esc(b.k) + '</div>' +
         '<div class="mw-t">' + esc(b.t) + '</div>' +
+        '<div class="mw-meta"><span class="mw-sh">' + esc(b.sh) + '</span>' +
+        '<span class="mw-src" data-lat>' + esc(b.src) + '</span>' +
+        '<span class="mw-d" data-lat>' + esc(b.d) + '</span>' +
+        '<button class="mw-go" onclick="App.mwOpen(' + i + ')">افتح الأصل</button></div>' +
         (b.q ? '<div class="mw-q">السؤال: ' + esc(b.q) + '</div>' : '') +
         '<div class="mw-a">' + esc(b.a) + '</div>' +
-        '<div class="mw-f"><span>' + esc(b.sh) + '</span><span class="mw-src" data-lat>' + esc(b.src) + '</span><span class="mw-d" data-lat>' + esc(b.d) + '</span></div>' +
-        '<button class="btn btn-ghost btn-wide" onclick="App.mwOpen(' + i + ')">افتح الأصل</button>' +
         '</div>';
     }
     if (L.length > lim) h += '<button class="bk-more" onclick="App.mwMore()">عرض المزيد · باقي ' + ar(L.length - lim) + '</button>';
     return h;
   }
   function renderMawsuah() {
+    if (!window.MAWSUAH) {
+      $('#main').innerHTML = '<div class="screen"><div class="card"><div class="card-head"><h2>الموسوعة</h2></div>' +
+        '<div class="muted">جارٍ التحميل…</div></div></div>';
+      if (!S._mw) { S._mw = 1; lazyData('data/mawsuah.js', 'mw'); }
+      return;
+    }
     var cats = mwCats(), L = mwAll(), h = '', i;
     h += '<div class="screen"><div class="card bk-head"><div class="card-head"><h2>الموسوعة</h2><span class="chip-count">' + ar(L.length) + ' قول</span></div>' +
       '<div class="muted">أقوال وأحكام منقولة بنصها من مصادرها، ومع كل واحد الجهة والمصدر والتاريخ ورابط الأصل. مفيش تلخيص ولا صياغة من عندنا.</div>' +
