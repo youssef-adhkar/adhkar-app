@@ -11109,12 +11109,43 @@ var VPR = {
   /* v20.28: التصدير مفتوح للتمانينة اللي عندهم توقيت كلمات موثّق في data/wt.js، ومقفول
      للباقي برسالة واضحة. (الحصري مرتّل وعبد الباسط مرتّل عندهم توقيت برضه بس مش في
      التمانينة اللي اتقررت، فمفتوحين لو القرار اتوسّع.) */
-  var VP_TIMED = { minshawi: 1, minshawiM: 1, basitM: 1, sudais: 1, shaatree: 1, alafasy: 1, rifai: 1, shuraym: 1 };
-  function vpGate() {
+  /* v20.53: بقت قائمة أسماء قديمة (basitM / shaatree / shuraym) مالهاش علاقة
+     بالقُرّاء اللي التطبيق بيعرضهم، فكانت بترفض ٢٢ قارئ من ٣٠ — منهم الدوسري
+     الافتراضي — قبل ما التصدير يبدأ أي خطوة. السؤال الحقيقي: القارئ ده ليه
+     توقيت كلمات نجيبه من المصدر؟ */
+  /* نفس القارئ بيتكتب باسمين في القايمتين (shuraym/shuraim، shaatree/shatri)،
+     فالمطابقة بالاسم القديم كانت بتسيب الشريم والشاطري برضه مرفوضين. */
+  var VP_QALIAS = { shuraym: 'shuraim', shaatree: 'shatri' };
+  function vpTimingRec() {
     var r = vsRec();
-    if (r && VP_TIMED[r.id]) return true;
-    toast('توقيت الكلمات مع ' + ((r && r.n) ? r.n : 'هذا القارئ') + ' لسه بيتجهّز. الفيديو هيتفتح أول ما يخلص، وتقدر تسمع التلاوة أو تشارك الصوت دلوقتي.');
+    if (!r) return null;
+    var alt = VP_QALIAS[r.id] || '';
+    for (var i = 0; i < QDCR.length; i++) if (QDCR[i].id === r.id || (alt && QDCR[i].id === alt)) return QDCR[i];
+    return null;
+  }
+  window.__vpDiag = function () {
+    var r = vsRec() || {};
+    return { rec: r.id || '', name: r.n || '', timing: !!vpTimingRec() };
+  };
+  function vpGate() {
+    var r = vsRec(), q = vpTimingRec();
+    if (q) return true;
+    var nm = (r && r.n) ? r.n : 'القارئ ده';
+    vpFailReport('توقيت الكلمات مش متاح مع ' + nm + '. القُرّاء اللي معاهم توقيت: المنشاوي، الحصري، عبد الباسط، الدوسري، العفاسي، السديس، الشريم، الشاطري. اختار واحد منهم، أو اسمع التلاوة من غير فيديو.');
+    toast('توقيت الكلمات مش متاح مع ' + nm);
     return false;
+  }
+  /* v20.53: لما التصدير يفشل، الشاشة اللي هو واقف عليها بتقول القارئ ونوع
+     الملف والخطوة اللي وقفت — بدل ما نسأله يفتح تشخيص. */
+  function vpFailReport(what) {
+    var r = vsRec(), el = document.getElementById('vpErr'), nt = document.getElementById('vpNote');
+    var txt = (what || 'التصدير وقف') + ' · القارئ: ' + ((r && r.n) || 'غير معروف') +
+      ' · الملف: ' + (VP_REC.mime ? vpMimeTag() : 'لسه ما اتحددش') +
+      ' · الخطوة: ' + vpStageName();
+    window.__vpLastFail = txt;
+    if (el) { el.textContent = txt; el.style.display = 'block'; el.style.opacity = '1'; el.style.zIndex = '12'; }
+    if (nt) nt.textContent = txt;
+    return txt;
   }
   /* v20.34: اسم آخر خطوة وصلها التصدير، بالعربي، من غير كلام مطوّرين */
   function vpStageName() {
@@ -11188,7 +11219,10 @@ var VPR = {
     try {
       /* v20.42: نفس حساب مدة الآية اللي المسار القديم كان بيستخدمه، عشان الصورة
          والصوت يقفوا في نفس اللحظة. */
+      /* v20.53: الصفحات بتترسم لـ١٠ آيات (كل واحدة كانفس)، فالتسجيل لازم يقف
+         عندهم. قبل كده كان بيلف على كل الآيات فالآية ١١ كانت بتوقّع التصدير. */
       var segsR = d.segs.slice(0, 10);
+      window.__vpCapped = d.segs.length > segsR.length ? segsR.length : 0;
       for (k = 0; k < segsR.length; k++) {
         var sg = segsR[k], bc = document.createElement('canvas'); bc.width = W; bc.height = H;
         var w0 = [], j;
@@ -11208,12 +11242,13 @@ var VPR = {
     try { if (VP.audio && !VP.audio.paused) VP.audio.pause(); } catch (eP) {}
     VP.busy = true; VP_REC.on = 1; VP_REC.el = el; VP_REC.rec = rec;
     var lab = document.getElementById('vpBt');
+    if (window.__vpCapped) { var nt0 = document.getElementById('vpNote'); if (nt0) nt0.textContent = 'الفيديو بياخد أول ' + ar(window.__vpCapped) + ' آيات. عشان تاخد الباقي، اعمله في مقطع تاني.'; }
     /* v20.43: لو التسجيل وقف بخطأ، ما ينفعش نحفظ النص اللي اتسجل ونقول له «اتحفظ».
        كنا بنعمل كده: الرسالة تقول وقف، وبعدها يظهر ملف ناقص. */
-    function fail(msg) { VP.busy = false; aborted = 1; vpRecStop(msg || 'التسجيل وقف. مفيش فيديو اتبعت.'); }
+    function fail(msg) { VP.busy = false; aborted = 1; vpFailReport(msg || 'التسجيل وقف'); vpRecStop(msg || 'التسجيل وقف. مفيش فيديو اتبعت.'); }
     function playSeg(i) {
       if (!VP_REC.on) return;
-      if (i >= d.segs.length) { finish(); return; }
+      if (i >= geoms.length) { finish(); return; }
       idx = i;
       var sg = d.segs[i];
       if (!sg.audio) { setTimeout(function () { playSeg(i + 1); }, Math.max(200, sg.dur)); return; }
