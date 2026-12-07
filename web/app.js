@@ -2793,8 +2793,100 @@
     h += '<div class="card"><div class="card-head"><h2>عن التطبيق</h2></div>' +
       '<div class="muted">Sakinah — الإصدار <span id="verTaps">' + (updAr(updInfo().name) || '') + '</span><br>أذكار الصباح والمساء والنوم وبعد الصلاة، مواقيت الصلاة لموقعك بدون إنترنت، ورد ١٥ صفحة يوميًا، وصفحة حفظ من جزء عمّ.<br><br>نصوص الأذكار من حصن المسلم. صفحات المصحف من مصحف المدينة (رواية حفص).</div><div style="margin-top:10px"><button class="btn btn-ghost" onclick="App.vpProbe()">فحص دعم تصدير الفيديو</button><div class="muted" id="vpProbeOut" style="margin-top:8px;direction:rtl"></div></div></div>';
 
+    /* v20.35: شاشة قياس واحدة، زر واحد، أرقام من الجهاز نفسه */
+    h += '<div class="card"><div class="card-head"><h2>قياس</h2></div>' +
+      '<div class="muted">يقيس النسخة، وتنزيل باب واحد من الموسوعة، وترميز مقطع ٣ ثواني على الجهاز ده.</div>' +
+      '<div class="btn-row"><button class="btn" onclick="App.diagRun()">ابدأ القياس</button>' +
+      '<button class="btn btn-ghost" onclick="App.diagCopy()">انسخ النتيجة</button></div>' +
+      '<pre id="diagOut" class="muted" style="white-space:pre-wrap;direction:ltr;text-align:left;font-size:12px;margin-top:10px"></pre></div>';
+
     $('#main').innerHTML = '<div class="screen">' + updTopCard() + h + '</div>';
   }
+
+  /* ================= v20.35: measurement, one screen ================= */
+  var DIAG = { txt: '' };
+  function diagLine(k, v) {
+    DIAG.txt += k + ': ' + v + '\n';
+    var o = document.getElementById('diagOut');
+    if (o) o.textContent = DIAG.txt;
+  }
+  function diagRun() {
+    var n = native(), t0 = Date.now();
+    DIAG.txt = '';
+    diagLine('t', new Date().toISOString());
+    try { var vi = JSON.parse(n.versionInfo()); diagLine('versionInfo', 'name=' + vi.name + ' code=' + vi.code); }
+    catch (e) { diagLine('versionInfo', 'ERR ' + e); }
+    try { diagLine('version', String(n.version ? n.version() : 'no method')); } catch (e) { diagLine('version', 'ERR ' + e); }
+    try { diagLine('webview', String(navigator.userAgent || '').slice(0, 140)); } catch (e) {}
+    var has = '';
+    try { has = String(n.dlHas ? n.dlHas('ch-01.json.gz') : 'no method'); } catch (e) { has = 'ERR ' + e; }
+    diagLine('dlHas(ch-01)', JSON.stringify(has));
+    try { diagLine('dlStatus', String(n.dlStatus ? n.dlStatus() : 'no method')); } catch (e) { diagLine('dlStatus', 'ERR ' + e); }
+    diagLine('parts', MWB.PARTS.length + ' total=' + MWB.total);
+    if (navigator.storage && navigator.storage.estimate) {
+      navigator.storage.estimate().then(function (est) {
+        diagLine('space MB', 'quota=' + Math.round((est.quota || 0) / 1048576) + ' usage=' + Math.round((est.usage || 0) / 1048576));
+        diagChapter();
+      }).catch(function (e) { diagLine('space', 'ERR ' + e); diagChapter(); });
+    } else diagChapter();
+  }
+  function diagChapter() {
+    var n = native(), p = MWB.PARTS[0], t0 = Date.now();
+    var before = '';
+    try { before = String(n.dlHas('ch-01.json.gz')); } catch (e) { before = 'ERR ' + e; }
+    diagLine('ch-01 on device', JSON.stringify(before));
+    if (before && before !== '') {
+      try { n.dlDelete('ch-01.json.gz'); diagLine('ch-01 stale deleted', 'yes'); } catch (e) {}
+    }
+    var st = setInterval(function () {
+      try { var s2 = String(n.dlStatus ? n.dlStatus() : ''); if (s2 && s2 !== '[]') diagLine('  status', s2 + ' at ' + (Date.now() - t0) + 'ms'); } catch (e) {}
+    }, 1500);
+    mwbDlOne(p).then(function () {
+      diagLine('download done ms', Date.now() - t0);
+      return mwbReadJson(p.n);
+    }).then(function (txt) {
+      clearInterval(st);
+      var cnt = 0;
+      try { cnt = JSON.parse(txt).length; } catch (e) { diagLine('parse', 'ERR ' + e); }
+      diagLine('ch-01 chars', txt.length);
+      diagLine('ch-01 entries', cnt + ' expected ' + p.c);
+      diagLine('ch-01 total ms', Date.now() - t0);
+      diagVideo();
+    }).catch(function (e) {
+      clearInterval(st);
+      diagLine('ch-01 ERR', String((e && e.message) || e) + ' after ' + (Date.now() - t0) + 'ms');
+      diagVideo();
+    });
+  }
+  function diagVideo() {
+    var W = 1080, H = 1920, FPS = 60, N = 3 * FPS;
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var ctx = cv.getContext('2d', { alpha: false });
+    var t0 = Date.now(), drew = 0;
+    vpPickVideo(W, H, false).then(function (vc) {
+      diagLine('codec', vc ? vc.codec : 'none');
+      if (!vc) { diagLine('video', 'no codec on this device'); return; }
+      return vpEncode(cv, ctx, N, FPS, function (i) {
+        drew = i + 1;
+        ctx.fillStyle = (i % 2) ? '#0b2d22' : '#0e3a2c';
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#e8d9a8';
+        ctx.fillRect(80, 200 + (i % 40) * 20, 900, 60);
+      }, vc).then(function (frames) {
+        diagLine('video', 'ok frames=' + frames.length + ' pushed=' + drew + ' flush=resolved ms=' + (Date.now() - t0));
+      });
+    }).catch(function (e) {
+      diagLine('video ERR', String((e && e.message) || e) + ' pushed=' + drew + ' ms=' + (Date.now() - t0));
+    });
+  }
+  function diagCopy() {
+    try { native().copyText(DIAG.txt); toast('النتيجة اتنسخت'); } catch (e) { toast('النسخ مش متاح'); }
+  }
+  (function diagAttach(t) {
+    if (window.App) { window.App.diagRun = diagRun; window.App.diagCopy = diagCopy; return; }
+    if ((t || 0) < 200) setTimeout(function () { diagAttach((t || 0) + 1); }, 25);
+  })(0);
+
 
   /* v20.10: التحديث المعلّق بيبقى أول كارت في الإعدادات ومفتوح، مش مدفون جوه كارت مطوي.
      ده كان سبب إنه ما لقاش زر التحديث أصلًا في v20.7. */
