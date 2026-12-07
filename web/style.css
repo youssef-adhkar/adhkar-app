@@ -1853,3 +1853,16 @@ html[data-theme="night"] #viewer .mpage .mtext{background:linear-gradient(180deg
 #vBody.mp-dragging{overflow:hidden}
 #vBody.mp-dragging .mpage{transition:none!important;animation:none!important}
 #vBody .mp-drag{pointer-events:none}
+
+/* v20.14: قائمة الشروح (ثلاث نقط) */
+.bcard{position:relative}
+.bc-dots{display:inline-block;padding:2px 8px;margin-inline-start:6px;border-radius:999px;border:1px solid rgba(214,178,94,.35);background:rgba(0,0,0,.2);color:#e8d9a8;font-size:.72rem;line-height:1.3;cursor:pointer;vertical-align:middle}
+.bc-dots:active{background:rgba(214,178,94,.18)}
+.sh-row{display:block;width:100%;text-align:right;background:rgba(255,255,255,.03);border:1px solid rgba(214,178,94,.28);border-radius:12px;padding:10px 12px;margin:8px 0;color:inherit;cursor:pointer}
+.sh-row:active{background:rgba(214,178,94,.12)}
+.sh-k{display:inline-block;font-size:.72rem;padding:2px 8px;border-radius:999px;background:rgba(214,178,94,.16);color:#e8d9a8;margin-inline-end:6px}
+.sh-row b{font-size:.95rem}
+.sh-t{display:block;margin-top:4px;font-size:.9rem;opacity:.92}
+.sh-s{display:block;margin-top:2px;font-size:.76rem;opacity:.6;direction:ltr;text-align:right}
+.bs-t{font-weight:700;font-size:1.02rem;margin-bottom:6px}
+.bs-d{font-size:.86rem;opacity:.75;margin-bottom:8px;line-height:1.6}

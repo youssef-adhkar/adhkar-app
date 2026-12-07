@@ -6040,7 +6040,7 @@
       h += '<div class="bcard">' +
         '<div class="bc-top"><span class="bc-cat">' + esc(b.c) + '</span><span class="bc-sz">' + bsize(b.s) + ' م.ب</span></div>' +
         '<div class="bc-t">' + esc(b.t) + '</div>' +
-        '<div class="bc-a">' + esc(b.a) + '</div>' +
+        '<div class="bc-a">' + esc(b.a) + ' <button class="bc-dots" onclick="App.sharhOpen(\'' + b.id + '\')">⋮ الشروح</button></div>' +
         '<button class="bc-btn' + (dl ? ' on' : '') + '" id="bc_' + b.id + '" onclick="App.bookAct(\'' + b.id + '\')">' +
         (dl ? 'فتح الكتاب' : '<i id="bp_' + b.id + '">تحميل</i>') + '</button>' +
         '</div>';
@@ -6058,6 +6058,7 @@
     $('#main').innerHTML = h;
   }
   V15API.bookQ = function (v) { BK.q = v; var g = document.getElementById('bkgrid'); if (g) g.innerHTML = bkGrid(); };
+  V15API.sharhOpen = sharhOpen; V15API.sharhGo = sharhGo; V15API.bkSheetClose = bkSheetClose;
   V15API.bookCat = function (c) { BK.cat = c; renderBooks(); };
   /* v16.4: الكتب المصوّرة بتقول الحقيقة قبل التنزيل، والتنزيل بيتحكم فيه */
   var BKDL = {};
@@ -6069,6 +6070,39 @@
     e.classList.add('on');
   }
   function bkSheetClose() { var e = document.getElementById('bksheet'); if (e) e.classList.remove('on'); }
+  /* v20.14: الشروح المتاحة لكل كتاب — روابط متحققة فقط، ولا شرح مولَّد */
+  function sharhFor(b) {
+    var L = window.SHARH || [], t = normAr(b.t || '');
+    for (var i = 0; i < L.length; i++) if (t.indexOf(normAr(L[i].k)) >= 0) return L[i];
+    return null;
+  }
+  function sharhOpen(id) {
+    var b = bookById(id); if (!b) return;
+    var w = sharhFor(b), h = '';
+    if (!w) {
+      h = '<div class="bs-t">لا يوجد شرح متاح لهذا الكتاب</div>' +
+        '<div class="bs-d">مفيش عندنا شرح متحقّق لهذا الكتاب دلوقتي.</div>' +
+        '<button class="btn btn-ghost btn-wide" onclick="App.bkSheetClose()">تمام</button>';
+    } else {
+      h = '<div class="bs-t">شروح «' + esc(b.t) + '»</div>' +
+        '<div class="bs-d">' + esc(w.items.length === 1 ? 'شرح واحد متاح' : ar(w.items.length) + ' شروح متاحة') + '، وكل رابط اتفتح واتأكد عنوانه.</div>';
+      for (var i = 0; i < w.items.length; i++) {
+        var it = w.items[i];
+        h += '<button class="sh-row" onclick="App.sharhGo(\'' + esc(it.u) + '\')">' +
+          '<span class="sh-k">' + esc(it.kind) + '</span>' +
+          '<b>' + esc(it.sh) + '</b>' +
+          '<span class="sh-t">' + esc(it.t) + '</span>' +
+          '<span class="sh-s">' + esc(it.site) + '</span></button>';
+      }
+      h += '<button class="btn btn-ghost btn-wide" style="margin-top:8px" onclick="App.bkSheetClose()">تمام</button>';
+    }
+    bkSheet(h);
+  }
+  function sharhGo(u) {
+    if (!u) return;
+    try { if (window.Android && Android.openUrl) { Android.openUrl(u); return; } } catch (e) {}
+    try { window.open(u, '_blank'); } catch (e) {}
+  }
   function bkStart(id) {
     var b = bookById(id); if (!b) return;
     var n = native();
@@ -6627,7 +6661,7 @@
       h += '<div class="bcard">' +
         '<div class="bc-top"><span class="bc-cat">' + esc(b.c) + '</span><span class="bc-sz">' + bsize(b.s) + ' م.ب</span></div>' +
         '<div class="bc-t">' + esc(b.t) + '</div>' +
-        '<div class="bc-a">' + esc(b.a) + '</div>' +
+        '<div class="bc-a">' + esc(b.a) + ' <button class="bc-dots" onclick="App.sharhOpen(\'' + b.id + '\')">⋮ الشروح</button></div>' +
         (b.scan ? '<div class="bc-scan-row"><span class="bc-scan">مصوّرة · بدون بحث</span></div>' : '') +
         '<button class="bc-btn' + (dl ? ' on' : '') + '" id="bc_' + b.id + '" onclick="App.bookAct(\'' + b.id + '\')">' +
         (dl ? 'فتح الكتاب' : '<i id="bp_' + b.id + '">' + lbl + '</i>') + '</button>' +
