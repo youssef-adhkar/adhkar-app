@@ -2394,16 +2394,34 @@
      ٢٦٠٨١ نص مع كل حرف. ده اللي كان بيخلي الكتابة تتقطع. */
   function nText(x) { if (x._n === undefined) x._n = normAr(x.text || ''); return x._n; }
   function nSharh(x) { if (x._s === undefined) x._s = normAr(x.sharh || ''); return x._s; }
-  var _warm = 0;
+  var _warm = 0, _wT0 = 0, _wH = 0, _wD = 0, _wI = 0;
+  function _wNow() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+  /* v20.28: الفهرس كان بيتبني في حلقة واحدة (~٣٠٠ مللي) فبيقطع سحب المصحف لو الإصبع
+     كان على الشاشة في نفس اللحظة. بقى بيتبني شرائح ٦ مللي، وبيتأجل خالص وقت السحب. */
   function warmSearchIndex() {
-    if (_warm) return; _warm = 1;
-    var t0 = (window.performance && performance.now) ? performance.now() : Date.now();
-    var h = HAD(), i, j, k, it;
-    for (i = 0; i < h.length; i++) { nText(h[i]); if (h[i].sharh) nSharh(h[i]); }
-    for (j = 0; j < DATA.length; j++) { it = DATA[j].items || []; for (k = 0; k < it.length; k++) nText(it[k]); }
-    window.__searchIndexMs = Math.round(((window.performance && performance.now) ? performance.now() : Date.now()) - t0);
+    if (_warm) return;
+    if (!_wT0) _wT0 = _wNow();
+    var h = HAD(), t0 = _wNow(), did = 0, it;
+    while (_wNow() - t0 < 6) {
+      while (_wH < h.length && did < 300) { nText(h[_wH]); if (h[_wH].sharh) nSharh(h[_wH]); _wH++; did++; }
+      if (_wH >= h.length) {
+        if (_wD >= DATA.length) { _warm = 1; window.__searchIndexMs = Math.round(_wNow() - _wT0); return; }
+        it = DATA[_wD].items || [];
+        while (_wI < it.length && did < 600) { nText(it[_wI]); _wI++; did++; }
+        if (_wI >= it.length) { _wD++; _wI = 0; }
+      }
+      if (!did) { _warm = 1; window.__searchIndexMs = Math.round(_wNow() - _wT0); return; }
+    }
+    scheduleWarm();
   }
-  setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(warmSearchIndex, { timeout: 2500 }); else warmSearchIndex(); }, 1500);
+  function scheduleWarm() {
+    if (_warm) return;
+    var busy = document.querySelector('.mp-dragging');
+    if (busy) { setTimeout(scheduleWarm, 250); return; }
+    if (window.requestIdleCallback) requestIdleCallback(warmSearchIndex, { timeout: 1200 }); else setTimeout(warmSearchIndex, 60);
+  }
+  setTimeout(scheduleWarm, 1500);
+
   function paintSearch() {
     var q = normAr(S.gq || '');
     var el = $('#gres');
@@ -4449,13 +4467,22 @@
       }, function () { AUD_ONSET[url] = 0; try { ac.close(); } catch (e) {} });
     }).catch(function () { AUD_ONSET[url] = 0; });
   }
+  var AUD_SEEK_WARNED = 0;
+  function audSeekWarn() {
+    if (AUD_SEEK_WARNED) return; AUD_SEEK_WARNED = 1;
+    toast('مصدر الصوت ده مش بيسمح بالتنقّل جوّاه، فهتلاقي وقفة قصيرة بين الآيات');
+  }
   function audSeekOnset(el, url) {
     audMeasure(url);
     var o = AUD_ONSET[url];
     if (o === undefined) return;
     var at = Math.max(0, o - 0.02);
     if (at <= 0.02) return;
-    var set = function () { try { el.currentTime = at; } catch (e) {} };
+    var set = function () {
+      try { el.currentTime = at; } catch (e) { audSeekWarn(); return; }
+      /* لو المصدر مش بيسمح بالتنقّل، التقديم بيسكت من غير خطأ — لازم يبان مش يعدّي */
+      setTimeout(function () { try { if (el.currentTime < at * 0.5) audSeekWarn(); } catch (e) {} }, 600);
+    };
     if (el.readyState >= 1) set();
     else el.addEventListener('loadedmetadata', function h() { el.removeEventListener('loadedmetadata', h); set(); });
   }
@@ -5598,6 +5625,9 @@
     if (!body) return;
     var box = body.clientHeight;
     if (box < 120) return;
+    /* v20.28: مفيش إعادة قياس أثناء سحب الصفحة. كل قياس بيجبر المتصفح يعمل layout
+       للصفحة كلها (١٨ قياس في المرة)، وسحب المصحف كان بيقف بسبب ده. */
+    if (document.querySelector('.mp-dragging')) { _fitPend = 1; return; }
     var base = parseFloat(load('mfs', '1.42')) || 1.42;
     var lh = parseFloat(load('mlh', '2.45')) || 2.45;
     lh = Math.max(1.95, Math.min(2.18, lh));
@@ -5655,12 +5685,12 @@
     var pageKey = m.getAttribute('data-p');
     if (pageKey !== _fitKey) { _fitKey = pageKey; _fitTries = 0; }
     var gap = box - used();
-    if ((gap > 8 || gap < -2) && _fitTries < 4) {
+    if ((gap > 8 || gap < -2) && _fitTries < 4 && !(document.querySelector('.mp-dragging'))) {
       _fitTries++;
       requestAnimationFrame(function () { if (S.viewer) fitMushaf(); });
     }
   }
-  var _fitKey = '', _fitTries = 0;
+  var _fitKey = '', _fitTries = 0, _fitPend = 0;
   var _fitT = [];
   function fitWhenReady() {
     try {
@@ -11511,6 +11541,7 @@ var VPR = {
     var page = null, nei = null, dragging = false, lock = null, dir = 1;
     var startX = 0, startY = 0, W = 1, H = 1, dx = 0, raf = 0, moved = 0;
     var lastT = 0, lastX = 0, vel = 0;
+    var NGEOM = { r: null, br: null };
     var COMMIT = 0.22;      /* نسبة العرض اللي تكفي للتقليب */
     var MAXV = 1.6;         /* أقصى سرعة تقليب */
 
@@ -11525,7 +11556,9 @@ var VPR = {
       el.innerHTML = txt
         ? textPageHTML(p) + '<div class="pnum">' + ar(p) + '</div>'
         : '<div class="pwrap"><img src="' + imgPath(p) + '" alt=""></div><div class="pnum">' + ar(p) + '</div>';
-      var r = page.getBoundingClientRect(), br = body.getBoundingClientRect();
+      /* v20.28: القياس بياخد مكانه من لحظة لمس الإصبع، مش بعد ما نبني HTML الصفحة
+         الجديدة — القراءة بعد البناء بتجبر المتصفح يعمل layout لكل الصفحة تاني. */
+      var r = NGEOM.r, br = NGEOM.br;
       el.style.position = 'absolute';
       el.style.left = (r.left - br.left + body.scrollLeft) + 'px';
       el.style.top = (r.top - br.top + body.scrollTop) + 'px';
@@ -11570,6 +11603,7 @@ var VPR = {
       nei = null;
       body.classList.remove('mp-dragging');
       dragging = false; lock = null; dx = 0;
+      if (_fitPend) { _fitPend = 0; requestAnimationFrame(function () { if (S.viewer) fitMushaf(); }); }
     }
     function go(d) {
       var btn = document.getElementById(d > 0 ? 'vNext' : 'vPrev');
@@ -11586,6 +11620,7 @@ var VPR = {
       startX = e.clientX; startY = e.clientY;
       lastX = e.clientX; lastT = performance.now();
       var r = page.getBoundingClientRect(); W = r.width || 1; H = r.height || 1;
+      NGEOM.r = r; NGEOM.br = body.getBoundingClientRect();
       dragging = true;
       /* الإصبع ممكن يخرج بره العنصر أو الشاشة وقت السحب: نمسك المؤشر عشان ما نضيّعش الإفلات */
       try { body.setPointerCapture(e.pointerId); } catch (_e) {}
@@ -11711,7 +11746,7 @@ var VPR = {
     function tick(name) {
       var s = SC[name], t0 = Date.now(), x;
       if (!s || !s.src) return; /* guard: a late batch must not run after the index closed */
-      while (s.at < s.src.length && Date.now() - t0 < 10) {
+      while (s.at < s.src.length && Date.now() - t0 < 6) {
         x = s.src[s.at];
         var n = s.norm(x), tk = tok(n), seen = tk.length ? Object.create(null) : null;
         s.recs.push({ n: n, d: s.dd(x, s.at) });
@@ -11725,8 +11760,16 @@ var VPR = {
         }
         s.at++;
       }
-      if (s.at < s.src.length) setTimeout(function () { tick(name); }, 0);
+      if (s.at < s.src.length) schedTick(name);
       else { s.words.sort(); s.ready = true; s.src = null; }
+    }
+    /* v20.28: بناء الفهرس كان بيمشي دفعات ١٠ مللي ورا بعضها من غير فاصل، فبيقطع
+       سحب المصحف. بقى يشتغل في وقت الفراغ وبيقف خالص طول ما الإصبع على الشاشة. */
+    function schedTick(name) {
+      var busy = document.querySelector('.mp-dragging');
+      if (busy) { setTimeout(function () { schedTick(name); }, 200); return; }
+      if (window.requestIdleCallback) requestIdleCallback(function () { tick(name); }, { timeout: 800 });
+      else setTimeout(function () { tick(name); }, 16);
     }
     function sc(name) {
       var s = SC[name];
