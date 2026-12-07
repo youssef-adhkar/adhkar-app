@@ -595,3 +595,9 @@ html[data-theme="night"]:not([data-skin="ramadan"]) .nav button.on{ box-shadow:i
 #main .screen.adh-screen .dock .counter .disc{inset:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;gap:0}
 #main .screen.adh-screen .dock .counter .num{font-family:'Cairo',sans-serif;font-size:1.5rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 #main .screen.adh-screen .dock .counter .cap{font-size:.5rem;font-weight:700;opacity:.85;margin-top:2px;line-height:1}
+
+/* v20.27: the mushaf page drag is built on pointer events, but nothing told the
+   browser we want the horizontal gesture. Chrome took the drag as a pan, fired
+   pointercancel after the first move, and the page never followed the finger.
+   pan-y keeps vertical scrolling and leaves horizontal to the drag handler. */
+#vBody .mpage{touch-action:pan-y}
