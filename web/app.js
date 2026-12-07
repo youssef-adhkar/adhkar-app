@@ -4960,7 +4960,14 @@
     audStart(i);
   }
   function audPrev() { if (AUD.idx > 0) audStart(AUD.idx - 1); }
-  function audToggle() { var e = audEl(); if (e.paused) e.play(); else e.pause(); }
+  function audToggle() {
+    var e = audEl();
+    if (e.paused) {
+      /* v20.49: زر التشغيل كان بيسكت لو الصوت ما اشتغلش (شبكة أو ملف ناقص) */
+      var pr = e.play();
+      if (pr && pr.catch) pr.catch(function () { toast('تعذّر تشغيل الصوت. تأكد من الإنترنت'); });
+    } else e.pause();
+  }
   function audStop() {
     try { audEl().pause(); } catch (e) {}
     AUD.list = []; AUD.idx = -1; AUD.cur = null;

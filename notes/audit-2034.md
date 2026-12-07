@@ -253,3 +253,8 @@ Unproven on device: the StatFs call itself, which cannot run here; if it throws,
 - بعدها `App.vpSavedResult('ERR|saf|cancelled')` → «ما اتحفظش الفيديو. جرّب تاني واختار مكان الحفظ…» + «شارك الفيديو»، والنص التقني محفوظ للتشخيص.
 متحقق من الـAPK المبني: `CREATE_DOCUMENT` و`safStart`/`safFinish` جوه `Saver`، وفحص `SDK_INT` + `safStart` جوه `Bridge.saveVideo`، و`onActivityResult` فيه `safFinish` و`vpSavedResult`.
 **غير قابل للاختبار هنا**: نافذة اختيار المكان نفسها (`ACTION_CREATE_DOCUMENT`) — محتاجة جهاز/محاكي أندرويد. الهارنس أثبت نص الصفحة وتحليل النتيجة بس.
+
+## F16 — زر التشغيل بيسكت لو الصوت ما اشتغلش (متوسط) — v20.49
+`app.js` `audToggle()` (كان سطر واحد): `if (e.paused) e.play(); else e.pause();` — `play()` بيرجّع Promise، ولو اترفض (شبكة مقطوعة أو ملف ناقص) مفيش رسالة ومفيش أي أثر: الزر بيبان شغال وما بيحصلش حاجة. نفس المسار في `audStart()` كان بيعمل `.catch` ويقول «تعذّر تشغيل الصوت»، فالفرق بين الزرارين كان سهو.
+الإصلاح: نفس المعالجة في `audToggle`.
+هارنس (`/tmp/cdp/aud49.js`، بيفشّل `play()` مرة واحدة زي رابط ميت): قبل الإصلاح → التوست فاضي (سكوت)؛ بعد الإصلاح → «تعذّر تشغيل الصوت. تأكد من الإنترنت»؛ والتشغيل السليم ما بيطلّعش رسالة كدب.
