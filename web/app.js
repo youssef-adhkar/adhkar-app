@@ -8371,6 +8371,21 @@
     });
   }
 
+  /* v20.40: الخطوط اللي بيتكتب بيها القرآن. لو واحد منها مش موجود، المتصفح بيرسم
+     بخط تاني والفيديو بيطلع بشكل مختلف من غير ما حد يقول. */
+  function vpFontFaces() {
+    /* الوشين اللي التطبيق نفسه بيشيلهم وبيحمّلهم. مش بنقيس خطوط التيمة هنا لأن
+       المتصفح بيرجع بديل لها من غير ما يبقى فيه ملف ناقص. */
+    return ['400 132px "Amiri Quran"', '700 132px "QuranCard"'];
+  }
+  function vpFontProbe() {
+    try {
+      if (!document.fonts || !document.fonts.check) return '';
+      var f = vpFontFaces(), i;
+      for (i = 0; i < f.length; i++) { if (!document.fonts.check(f[i])) return f[i]; }
+      return '';
+    } catch (e) { return ''; }
+  }
   /* بيتأكد إن خط الآيات محمّل فعلاً قبل أي قياس أو رسم */
   function v17loadFont() {
     return new Promise(function (res) {
@@ -10765,6 +10780,14 @@ var VPR = {
       vpExportClip(false, true).then(function (r) {
         handed = 1; clearTimeout(wd);
         if (r && r.ok) return;
+        if (r && r.code === 'font-missing') {
+          toast('خط الآيات ما اتحمّلش، فمفيش فيديو اتبعت. اقفل التطبيق وافتحه وجرّب تاني.');
+          return;
+        }
+        if (r && r.code === 'audio-missing') {
+          toast('الصوت ما نزلش كامل، فمفيش فيديو اتبعت. جرّب تاني والنت شغال.');
+          return;
+        }
         if (r && r.err === 'no-aac') {
           /* v20.37: مفيش AAC على الجهاز، فمفيش mp4 من الصفحة. بنجهّزه بمُرمِّز الجهاز
              بدل ما نسيب الوعد من غير تنفيذ. */
@@ -10829,14 +10852,21 @@ var VPR = {
     }).then(function (a) {
       AOPT = a;
       window.__vpAudio = a ? a.kind : 'none';
+      /* v20.40: الجزء اللي صوته ما نزلش كان بيرجع null، وnull معناها سكوت، فالفيديو
+         كان بيطلع بالآيات ومن غير تلاوة وما حدش بيقول له. بقى بيتجرّب مرة تانية، ولو
+         فشل كمان التصدير بيوقف ويقول إن الصوت ما نزلش، بدل ما يطلع ملف ساكت. */
+      var audioFails = 0;
       var jobs = plan.map(function (pp) {
         if (!pp.seg.est && pp.seg.audio) {
-          if (a && a.kind === 'mp3') return v17raw(pp.seg.audio).catch(function () { return null; });
-          return v17pcm(pp.seg.audio, 0, pp.dur).catch(function () { return null; });
+          var grab = function () {
+            return (a && a.kind === 'mp3') ? v17raw(pp.seg.audio) : v17pcm(pp.seg.audio, 0, pp.dur);
+          };
+          return grab().catch(function () { return grab(); }).catch(function () { audioFails++; return null; });
         }
         return vpSilBuf(pp.dur);
       });
       return Promise.all(jobs).then(function (bufs) {
+        if (audioFails) { var eA = new Error('الصوت ما نزلش كامل'); eA.code = 'audio-missing'; throw eA; }
         /* v20.28: مسار MP3 مش بيفكّ ولا بيشفّر: بياخد إطارات الملف زي ما هي وبس
            يحسب مكان كل آية على الخط الزمني. */
         if (a && a.kind === 'mp3') {
@@ -10869,11 +10899,15 @@ var VPR = {
         }
         return oc1.startRendering();
       }).then(function (ab1) { return (ab1 && ab1.packets) ? ab1 : (ab1 ? v17encAudio(ab1, AOPT) : null); })
-        .catch(function () { return vpSilence(durMs); });
+        .catch(function (e) { if (e && e.code === 'audio-missing') throw e; return vpSilence(durMs); });
     });
     audioP = audioReady;
     window.__vpStage = 'font';
-    return v17loadFont().then(function () { window.__vpStage = 'codec'; return audioP; }).then(function (auPre) {
+    return v17loadFont().then(function () {
+      var miss = vpFontProbe();
+      if (miss) { var ef = new Error('خط الآيات ما اتحمّلش'); ef.code = 'font-missing'; throw ef; }
+      window.__vpStage = 'codec'; return audioP;
+    }).then(function (auPre) {
       /* v20.28: mp4 مسموح لو الصوت AAC أو MP3 ممرّر زي ما هو — الاتنين بيتشحنوا في واتساب. */
       var mp4Audio = !!(auPre && (auPre.kind === 'aac' || auPre.kind === 'mp3'));
       window.__vpAudioKind = (auPre && auPre.kind) || 'none';
@@ -11018,8 +11052,8 @@ var VPR = {
       var why = (e && e.message) ? String(e.message).slice(0, 60) : 'خطأ';
       /* v20.37: الرسالة القديمة كانت بتوعد بتجهيز بالطريقة القديمة وما بتنفّذش حاجة.
          الفرع بقى يسيب القرار للمستدعي اللي عنده الآية والرابط. */
-      if (why !== 'no-aac') toast('تعذّر تجهيز الفيديو (' + why + ')');
-      return { err: why };
+      if (why !== 'no-aac' && !(e && e.code === 'audio-missing')) toast('تعذّر تجهيز الفيديو (' + why + ')');
+      return { err: why, code: (e && e.code) || '' };
     }).then(function (r) {
       VP.busy = false;
       if (bs) bs.classList.remove('on');

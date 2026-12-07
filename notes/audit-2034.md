@@ -128,3 +128,18 @@ Fix direction: count failed segments, and if any segment failed, stop before enc
 
 **F7 confirmed (medium) - a font that never loads still lets the export run, in whatever face the browser falls back to.** `v17loadFont()` (8375-8402) always resolves: every font job is attached as `document.fonts.load(f).then(tick, tick)` so a rejection ticks the same as a success, and a `setTimeout(fin, 4000)` resolves the promise unconditionally after four seconds. Both callers (8487 native video, 10876 page export) proceed on resolution and never ask whether the face actually arrived. So a failed load produces a video whose ayahs are not in Amiri Quran or the chosen script, with nothing on screen about it. Same class as F6: the output changed and the app stayed quiet.
 Fix direction: after the loads settle, ask `document.fonts.check('400 132px "Amiri Quran"')` (and the chosen reciter face) and, when false, stop before the first frame with one plain sentence naming the problem, rather than exporting in a fallback face.
+
+## F6 and F7 fixed and exercised (batched, not published)
+
+**F6.** In `vpExportClip` the per-segment audio fetch now retries once and, if it still fails, the export stops before encoding: `audioFails` is counted in the job map (10826-10841), the `Promise.all` callback throws a `audio-missing` error before any packets are built, the silence substitution at 10872 re-throws that code instead of swallowing it, and the export's own catch returns `{err, code}` so the caller can say the right thing. `vpShareTap` shows: 'الصوت ما نزلش كامل، فمفيش فيديو اتبعت. جرّب تاني والنت شغال.'
+Only segments that actually have an audio URL and no estimated timing (`!pp.seg.est && pp.seg.audio`) are counted, so the phone path where timing is estimated is untouched.
+
+**F7.** `vpFontProbe()` asks `document.fonts.check` for the two faces the app ships and loads ('400 132px "Amiri Quran"', '700 132px "QuranCard"') after `v17loadFont()` settles, and the export stops with `font-missing` if either is unusable. `vpShareTap` shows: 'خط الآيات ما اتحمّلش، فمفيش فيديو اتبعت. اقفل التطبيق وافتحه وجرّب تاني.' Theme faces (e.g. Noto Naskh, which reports false in this browser because it is not a bundled face) are deliberately not probed, because the browser substitutes them by design and blocking on that would break a working export.
+
+**Harness evidence (export harness, /tmp/cdp/exp39.js, derived from clip8.js, APP=/tmp/mwp):**
+- audio blocked at fetch: stops in 2 s, `{err:'الصوت ما نزلش كامل', code:'audio-missing', bytes:0}`. No file.
+- audio present: 3 segments, 270 frames, mp3 passthrough, webm 4,315,490 bytes, `ayah-2-1-3.webm`, no error. Identical size to the run before the F7 patch, so the guard costs nothing on the normal path.
+- `document.fonts.check` forced false: stops in 2 s at stage `font`, `{err:'خط الآيات ما اتحمّلش', code:'font-missing', bytes:0}`. No file.
+- Caveat: the font failure was forced by overriding `document.fonts.check`, not by removing a real font file; the real check reads true for both bundled faces in this browser.
+
+**Harness defect found while testing this.** This export harness builds its segment audio URLs as `http://127.0.0.1:<port>/tone.wav` and its server never had a `tone.wav`. Every earlier run of this harness therefore exported a silent track and still reported a finished file, so any earlier "export produced a file" result from it was a silent export. A real 2 s tone was added at the harness page root to get the success branch.
