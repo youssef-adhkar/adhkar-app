@@ -2143,6 +2143,10 @@
     for (i = 0; i < MONTH_NAMES.length; i++) if (shownMonthCount(MONTH_NAMES[i])) n++;
     return n;
   }
+  function openUrl(u) {
+    try { if (window.Android && Android.openUrl) { Android.openUrl(u); return; } } catch (e) {}
+    try { window.open(u, '_blank'); } catch (e) {}
+  }
   function monthsList() {
     var rows = '', i, m, n;
     for (i = 0; i < MONTH_NAMES.length; i++) {
@@ -2214,8 +2218,13 @@
   }
   function shownMonthCount(name) {
     var m = name || ''; if (!m) { try { m = hijriParts().month || ''; } catch (e) {} }
-    var l = (window.MONTHS || {})[m] || [], mp = hadMap(), n = 0;
-    for (var i = 0; i < l.length; i++) { var x = mp[l[i].h]; if (x && /^(صحيح|حسن)/.test(x.grade || '')) n++; }
+    var l = (window.MONTHS || {})[m] || [], mp = hadMap(), n = 0, it, x;
+    for (var i = 0; i < l.length; i++) {
+      it = l[i];
+      if (it.q) { if (it.who && it.src && it.u) n++; continue; }
+      x = mp[it.h];
+      if (x && /^(صحيح|حسن)/.test(x.grade || '')) n++;
+    }
     return n;
   }
   /* يفصل السند عن المتن: بنقطع بعد آخر «قال» جاي بعد آخر لفظ من ألفاظ التحمل،
@@ -2250,6 +2259,16 @@
     var list = (window.MONTHS || {})[m] || [], mp = hadMap(), rows = '', shown = 0;
     for (var i = 0; i < list.length; i++) {
       var it = list[i], x = mp[it.h];
+      if (it.q) {
+        if (!it.who || !it.src || !it.u) continue;
+        shown++;
+        rows += '<div class="ms-it"><div class="ms-h">' + esc(it.t) + '</div>' +
+          '<div class="ms-t">' + esc(it.q) + '</div>' +
+          '<div class="ms-m"><span class="ms-r">' + esc(it.who) + '</span></div>' +
+          '<div class="ms-m"><span class="ms-r">' + esc(it.src) + (it.d ? ' · ' + esc(it.d) : '') + '</span></div>' +
+          '<button class="ms-isnb" onclick="App.openUrl(\'' + esc(it.u) + '\')">المصدر</button></div>';
+        continue;
+      }
       if (!x) continue;
       var g = x.grade || '';
       if (!/^(صحيح|حسن)/.test(g)) continue;
@@ -8354,7 +8373,7 @@
     openSurah: openSurah, openPage: openPage, jumpPage: jumpPage, amin: amin,
     sunTab: setSunTab, sunCat: setSunCat, moreHadith: moreHadith, search: search,
     moreWird: moreWird, setWird: setWird, setMem: setMem, qsearch: qsearch, toggleTafsir: toggleTafsir,
-    setTheme: setTheme, seasonTog: seasonTog, openMonth: openMonth, closeMonth: closeMonth, msIsn: msIsn, monthsList: monthsList, themeNow: resolveTheme, openHadithFull: openHadithFull, closeHadithFull: closeHadithFull, testNotify: testNotify, openNotifySettings: openNotifySettings, openBattery: openBattery,
+    setTheme: setTheme, seasonTog: seasonTog, openMonth: openMonth, closeMonth: closeMonth, msIsn: msIsn, monthsList: monthsList, openUrl: openUrl, themeNow: resolveTheme, openHadithFull: openHadithFull, closeHadithFull: closeHadithFull, testNotify: testNotify, openNotifySettings: openNotifySettings, openBattery: openBattery,
     openLoc: openLoc, closeLoc: closeLoc, setCity: setCity, useDevice: useDevice, locFilter: locFilter,
     back: back, openAt: openAt, moreQ: moreQ, shareAyah: shareAyah, shareAyahImage: shareAyahImage, previewAyahImage: previewAyahImage, saveNote: saveNote,
     testMode: testMode, sahabi: sahabi, toggleHC: toggleHC, backupFile: backupFile, restoreFile: restoreFile, restoreFromText: restoreFromText,

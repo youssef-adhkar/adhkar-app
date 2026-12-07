@@ -272,3 +272,7 @@ html[data-skin="ramadan"] .nav button.on{
 
 /* الشريحة اللي في هيدر كارت الموسم: خلفيتها ذهبية فنصها غامق */
 html[data-skin="ramadan"] .sea .chip, html[data-skin="ramadan"] .sea .chip *{color:#1A1206!important}
+
+/* نجمة الشريحة ما تعديش فوق الكلام: بتروح للركن والنص بيبعد عنها */
+html[data-skin="ramadan"] .mchip{padding-inline-start:16px!important}
+html[data-skin="ramadan"] .mchip::after{inset-inline-start:4px!important; width:6px!important; height:6px!important}
