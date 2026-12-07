@@ -10019,8 +10019,12 @@
 
   /* what this webview can actually encode: H.264 for mp4 if it has it, otherwise the old
      vp9/webm path stays as the last resort. */
-  function vpPickVideo(W, H) {
-    var cands = ['avc1.640028', 'avc1.4D4028', 'avc1.42E01E'];
+  function vpPickVideo(W, H, allowAvc) {
+    /* v20.27: H.264 is only usable when the audio is AAC, because the mp4 muxer needs
+       both. Picking avc1 while the audio fell back to opus produced a webm whose video
+       track carried a CodecID no player recognises: the file had sound and no picture.
+       No AAC means a webm video codec from the start. */
+    var cands = allowAvc === false ? [] : ['avc1.640028', 'avc1.4D4028', 'avc1.42E01E'];
     return new Promise(function (res) {
       var i = 0;
       function next() {
@@ -10197,7 +10201,11 @@
     });
     audioP = audioReady;
     window.__vpStage = 'font';
-    return v17loadFont().then(function () { window.__vpStage = 'codec'; return vpPickVideo(W, H); }).then(function (vc) {
+    return v17loadFont().then(function () { window.__vpStage = 'codec'; return audioP; }).then(function (auPre) {
+      var aacPre = !!(auPre && auPre.kind === 'aac');
+      window.__vpAudioKind = (auPre && auPre.kind) || 'none';
+      return vpPickVideo(W, H, aacPre);
+    }).then(function (vc) {
       window.__vpStage = 'encode:' + (vc && vc.codec);
       if (!vc) throw new Error('no-codec');
       window.__vpContainer = vc.mp4 ? 'mp4' : 'webm';
