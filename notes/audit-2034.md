@@ -151,3 +151,8 @@ Read: `updInfo` 11794, `App.updatePayload` 11926, `App.updateProgress` 11945, `A
 - The manual check has a 9 s watchdog that distinguishes "you are on the latest version" from "no answer came back", which was the old lie.
 - A stalled download cannot hang the sheet silently: the native fetch has read and connect timeouts and a six-attempt loop, so it always ends in a `updateDone` call the page turns into a message with a retry button.
 - `updInfo`'s empty catch returns `{code:0}` when `versionInfo()` is corrupt, which makes the app *more* likely to offer an update, not less. Not a silent-harmful path.
+
+## Published 20.41 (versionCode 82)
+
+Batch of three: encyclopedia download progress (20.39), export stop on missing audio (F6), export stop on missing ayah font (F7), plus 20.38's save/open button. sha256 ab8a207edd822560f14399e3126c826847860205c7800842a39aaa5ae04bd228, feed fetched and APK re-downloaded and hashed after upload. Manifest decoded from the built APK to confirm versionCode 82 and versionName 20.41 before publishing.
+Release tooling: `/tmp/rel.py` now computes the sha256 from the APK file (VER, CODE, APK, NOTES env vars). The hardcoded-sha template produced a wrong feed twice today; the feed was corrected both times before any report.
