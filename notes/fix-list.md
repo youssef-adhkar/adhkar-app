@@ -18,6 +18,8 @@ One line per change, with its commit. Everything below is on main.
 | c858032 | normalised search text cached per record, built in idle (166 ms off the main path) | — |
 | f2a48df | sunnah screen: Arabic digits in the search placeholder, tab chips wrap instead of being cut, readable inputs in the Ramadan skin, dark label on the selected gold chip | renders |
 | 151fede | search renders 20 cards not 60, asks the index for 240 ids not 3000 | keystroke→results: الله 637 → 352 ms; الصبر 386 → 350 |
+| 5368a9d | bottom-bar star row moved clear of the selected pill | 2x crop |
+| (this commit) | selected nav item: one clean ring on the button's own box, icon and label centred, the app's own offset tint covered | pixel-measured ring bbox 344-408.5 = button box 344-409 |
 
 ## Still open
 - Chip contrast after the latest CSS: owed, with a method that does not rely on pixel-mode sampling.

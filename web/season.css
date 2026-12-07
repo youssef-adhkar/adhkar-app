@@ -252,3 +252,20 @@ html[data-skin="ramadan"] .chips .chip.on, html[data-skin="ramadan"] .chips .chi
 /* ---- نجوم الشريط ما تلمسش الشريحة المختارة: الشريحة بتنزل شوية والنجوم بتصغر ---- */
 html[data-skin="ramadan"] .nav::before{top:1px; height:5px; background-size:26px 5px; opacity:.55}
 html[data-skin="ramadan"] .nav button.on{margin-top:5px}
+
+/* ---- تصحيح: margin-top كان بيقصّر الزرار المختار ويزيحه عن إخوته ---- */
+html[data-skin="ramadan"] .nav button.on{margin-top:0}
+html[data-skin="ramadan"] .nav::before{top:0; height:4px; background-size:22px 4px; opacity:.5}
+
+/* ---- الشريحة المختارة على مقاس الزرار نفسه، والأيقونة في نصها ---- */
+html[data-skin="ramadan"] .nav button.on{
+  background:linear-gradient(180deg, rgba(233,203,123,.20), rgba(233,203,123,.10))!important;
+  box-shadow:inset 0 0 0 1.5px rgba(233,203,123,.9)!important;
+  border:0!important; border-radius:18px!important;
+}
+
+/* الشريحة المختارة: خلفية معتمة تغطي أي رسم قديم تحتها */
+html[data-skin="ramadan"] .nav button.on{
+  background:#12271E!important;
+  box-shadow:inset 0 0 0 1.5px rgba(233,203,123,.9), 0 0 0 0 transparent!important;
+}
