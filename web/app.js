@@ -8401,6 +8401,15 @@
 
   /* v20.17: الموسوعة — نصوص منقولة بنصها، بمصدرها وتاريخها ورابطها */
   var MW = { q: '', cat: 'الكل', lim: 12 };
+  /* تاريخ المصدر بأرقام عربية وبشكل ما يلتبسش: ١٢ أغسطس ٢٠٠٢ */
+  var MW_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  function mwDate(d) {
+    var t = String(d == null ? '' : d).trim(), a = t.split(/[-\/.]/), y, m, dd;
+    if (a.length !== 3) return esc(t);
+    if (a[0].length === 4) { y = +a[0]; m = +a[1]; dd = +a[2]; } else { dd = +a[0]; m = +a[1]; y = +a[2]; }
+    if (!(y > 1300 && y < 2200) || !(m >= 1 && m <= 12) || !(dd >= 1 && dd <= 31)) return esc(t);
+    return ar(dd) + ' ' + MW_MONTHS[m - 1] + ' ' + ar(y);
+  }
   function mwAll() {
     var L = window.MAWSUAH || [], X = window.MAWSUAH_EXTRA || {}, i, x;
     if (!L._merged) {
@@ -8434,10 +8443,10 @@
         '<div class="mw-k">' + esc(b.k) + '</div>' +
         '<div class="mw-t">' + esc(b.t) + '</div>' +
         (b.who ? '<div class="mw-who">القائل: ' + esc(b.who) + '</div>' : '') +
-        (b.mf ? '<div class="mw-mf">متفق عليه · ' + esc(b.mf) + '</div>' : '') +
+        (b.mf ? '<div class="mw-mf">متفق عليه</div>' : '') +
         '<div class="mw-meta"><span class="mw-sh">' + esc(b.sh) + '</span>' +
         '<span class="mw-src" data-lat>' + esc(b.src) + '</span>' +
-        '<span class="mw-d" data-lat>' + esc(b.d) + '</span></div>' +
+        '<span class="mw-d">' + mwDate(b.d) + '</span></div>' +
         '<div class="mw-foot"><button class="mw-go" onclick="App.mwShow(' + i + ')">عرض</button>' +
         '<button class="mw-go mw-go2" onclick="App.mwOpen(' + i + ')">الأصل</button></div>' +
         (b.q ? '<div class="mw-q">السؤال: ' + esc(b.q) + '</div>' : '') +
@@ -8501,13 +8510,13 @@
       '<div class="mw-k">' + esc(b.k) + '</div>' +
       '<div class="mw-t">' + esc(b.t) + '</div>' +
       (b.who ? '<div class="mw-who">القائل: ' + esc(b.who) + '</div>' : '') +
-      (b.mf ? '<div class="mw-mf">متفق عليه · ' + esc(b.mf) + '</div>' : '') +
+      (b.mf ? '<div class="mw-mf">متفق عليه</div>' : '') +
       (b.q ? '<div class="mw-q">السؤال: ' + esc(b.q) + '</div>' : '') +
       '<div class="mw-a">' + esc(b.a) + '</div>' +
       others +
       '<div class="mw-meta"><span class="mw-sh">' + esc(b.sh) + '</span>' +
       '<span class="mw-src" data-lat>' + esc(b.src) + '</span>' +
-      '<span class="mw-d" data-lat>' + esc(b.d) + '</span></div>' +
+      '<span class="mw-d">' + mwDate(b.d) + '</span></div>' +
       '<button class="btn btn-primary" style="margin-top:12px" onclick="App.mwOpen(' + i + ')">افتح الأصل</button>' +
       '</div></div>';
     document.body.insertAdjacentHTML('beforeend', h);
