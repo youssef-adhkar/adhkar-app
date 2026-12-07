@@ -8077,6 +8077,8 @@
         if (document.fonts && document.fonts.load) {
           var jobs = ['400 132px "Amiri Quran"', '700 132px "QuranCard"', '700 132px "Quran Naskh"', '800 52px "Cairo"'];
           try { jobs.push('400 40px ' + (vpFamOf(VS.font) || '"Amiri Quran"')); } catch (e) {}
+          try { jobs.push('400 40px ' + ((VPR[VS.th] || VPR.night).fam)); } catch (e) {}
+          try { jobs.push('400 40px "Noto Naskh"'); } catch (e) {}
           var left = jobs.length;
           function tick() { if (--left <= 0) fin(); }
           jobs.forEach(function (f) {
@@ -9049,6 +9051,8 @@
   App.msVideo = V18.msVideo; App.msAudio = V18.msAudio;
   App.vsClose = V18.vsClose; App.vsRec = V18.vsRec; App.vsSize = V18.vsSize;
   App.vsDur = V18.vsDur; App.vsTheme = V18.vsTheme; App.vsMake = V18.vsMake;
+  /* v20.28: منتقي الخط لازم يكون متصدّر على App، وإلا الزر بيبان ومش بيعمل حاجة. */
+  App.vsFont = V18.vsFont;
 
   document.addEventListener('DOMContentLoaded', function () {
     try {
@@ -9376,6 +9380,8 @@
     }
     var ay = document.getElementById('vpAyah');
     if (ay) {
+      /* v20.28: المعاينة تلبس نفس خط الفيديو، وإلا اللي بيشوفه مش اللي هيتصدّر. */
+      ay.style.fontFamily = vpFamOf(VS.font) || ((VPR[VS.th] || VPR.night).fam) || '';
       ay.innerHTML = h; ay.classList.remove('in');
       VP.els = ay.querySelectorAll('.vpw');
       VP.tmk = '';
@@ -9607,12 +9613,8 @@
     return { lines: lines, widest: widest, sp: sp };
   }
 
-  /* draws everything that never moves, and returns the geometry the frames need */
-  function vpBase(bc, W, H, d, seg, words, theme) {
-    var ctx = bc.getContext('2d', { alpha: false });
-    /* v20.31: التخصصات بقت أشكال مختلفة فعلاً، مش ألوان على نفس التصميم.
-       كل تخصص بيغيّر الخلفية والنقش والكادر والخط ومسافة السطر وشكل رقم الآية. */
-    var PR = {
+  /* v20.28: جدول التخصصات على مستوى الموديول، عشان المعاينة تلبس نفس خط الفيديو. */
+var VPR = {
       night:  { bg: ['#0b1713', '#1d3d33'], night: 1, pat: 'squares',  frame: 'corners',  fam: '"Amiri Quran","Quran Naskh",serif', lhm: 2.00, badge: 'circle', glow: 1 },
       day:    { bg: ['#f6efdd', '#e8dcc0'], night: 0, pat: 'squares',  frame: 'corners',  fam: '"Amiri Quran","Quran Naskh",serif', lhm: 2.10, badge: 'circle', glow: 1 },
       navy:   { bg: ['#08131f', '#16304d'], night: 1, pat: 'squares',  frame: 'corners',  fam: '"Quran Naskh",serif',               lhm: 2.20, badge: 'circle', glow: 1 },
@@ -9620,7 +9622,14 @@
       mushaf: { bg: ['#faf5e6', '#efe4c8'], night: 0, pat: 'none',     frame: 'hairline', fam: '"Amiri Quran","Quran Naskh",serif', lhm: 2.16, badge: 'circle', glow: 0 },
       stone:  { bg: ['#24211d', '#3a352d'], night: 1, pat: 'dots',     frame: 'double',   fam: '"Quran Naskh",serif',               lhm: 2.10, badge: 'square', glow: 1 },
       dusk:   { bg: ['#0d2b2e', '#3a1f3d'], night: 1, pat: 'none',     frame: 'hairline', fam: '"Noto Naskh",serif',                lhm: 2.12, badge: 'circle', glow: 1 }
-    };
+};
+
+  /* draws everything that never moves, and returns the geometry the frames need */
+  function vpBase(bc, W, H, d, seg, words, theme) {
+    var ctx = bc.getContext('2d', { alpha: false });
+    /* v20.31: التخصصات بقت أشكال مختلفة فعلاً، مش ألوان على نفس التصميم.
+       كل تخصص بيغيّر الخلفية والنقش والكادر والخط ومسافة السطر وشكل رقم الآية. */
+    var PR = VPR;
     var pre = PR[theme] || PR.night;
     var night = !!pre.night, pat = pre.pat, frame = pre.frame, famP = pre.fam, lhm = pre.lhm, badge = pre.badge;
     var bg1 = pre.bg[0], bg2 = pre.bg[1];

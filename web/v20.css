@@ -852,3 +852,4 @@ html[data-theme="day"] .chip-count{color:#8A6520!important}
   transition:width .18s linear}
 .upd-p{color:var(--ink3);font-size:.86rem;min-height:1.4em;margin-bottom:12px}
 @keyframes v20SheetUp{from{transform:translateY(18px);opacity:.4}to{transform:none;opacity:1}}
+@font-face{font-family:'Noto Naskh';src:url('fonts/NotoNaskh.ttf') format('truetype');font-weight:400;font-display:swap}
