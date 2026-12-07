@@ -6734,8 +6734,9 @@
     var url = '';
     try { url = cv.toDataURL('image/png'); } catch (e) {}
     if (!url) { toast('تعذّر تجهيز الصورة'); return; }
-    if (n && n.makeAyahVideo) { try { toast('نجهّز الفيديو…'); n.makeAyahVideo(url, 'ayah-' + SY.s + '-' + SY.a, SY.url); return; } catch (e) {} }
-    if (n && n.shareImage) { try { n.shareImage(url, 'ayah-' + SY.s + '-' + SY.a); return; } catch (e) {} }
+    /* v20.45: كل مسار بيعلن فشله؛ مفيش نزول صامت من فيديو لصورة */
+    if (n && n.makeAyahVideo) { try { toast('نجهّز الفيديو…'); n.makeAyahVideo(url, 'ayah-' + SY.s + '-' + SY.a, SY.url); return; } catch (e) { toast('تعذّر تجهيز الفيديو'); return; } }
+    if (n && n.shareImage) { try { n.shareImage(url, 'ayah-' + SY.s + '-' + SY.a); return; } catch (e) { toast('تعذّرت المشاركة'); return; } }
     toast('تعذّرت المشاركة');
   }
   /* ---- 3) صفحة الكتب ---- */
@@ -8997,8 +8998,11 @@
   V16API.mwClose = function () { var o = document.getElementById('mwsheet'); if (o) o.parentNode.removeChild(o); };
   V16API.mwOpen = function (i) {
     var L = mwFiltered(), b = L[i]; if (!b) return;
-    try { if (window.Android && Android.openUrl) { Android.openUrl(b.u); return; } } catch (e) {}
-    try { window.open(b.u, '_blank'); } catch (e) {}
+    /* v20.45: لو الاتنين فشلوا، نقول له بدل ما الضغط يعدّي من غير أثر */
+    var ok = 0;
+    try { if (window.Android && Android.openUrl) { Android.openUrl(b.u); ok = 1; } } catch (e) { ok = 0; }
+    if (!ok) { try { if (window.open(b.u, '_blank')) ok = 1; } catch (e) { ok = 0; } }
+    if (!ok) toast('تعذّر فتح الرابط');
   };
 
 
@@ -12222,8 +12226,10 @@ var VPR = {
         return;
       }
       if (lab) lab.textContent = 'خلص التحميل، افتح المثبّت وكمّل.';
-      if (go) { go.disabled = false; go.textContent = 'افتح المثبّت'; go.onclick = function () { try { n.installUpdate(); } catch (e) {} }; }
-      try { n.installUpdate(); } catch (e) {}
+      /* v20.45: لو المثبّت رفض، الزر يقول كده بدل ما يفضل ساكت */
+      var openInst = function () { try { n.installUpdate(); } catch (e) { toast('تعذّر فتح المثبّت — نزّل التحديث تاني'); } };
+      if (go) { go.disabled = false; go.textContent = 'افتح المثبّت'; go.onclick = openInst; }
+      openInst();
     } else if (r === -2) {
       if (lab) lab.textContent = 'الملف اللي نزّلناه مش مطابق لبصمة التحقق، فمش هيتثبّت. جرّب تنزّله تاني.';
       if (go) { go.disabled = false; go.textContent = 'حاول مرة أخرى'; go.onclick = function () { App.updRetry(); }; }
