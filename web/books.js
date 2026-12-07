@@ -1021,5 +1021,10 @@ window.BOOKS = [
   { id:'ik-8', t:'البداية والنهاية', a:'ابن كثير', c:'التاريخ الإسلامي', s:10929097,
     u:'https://d1.islamhouse.com/data/ar/ih_books/chain_01/Beginning_and_End/ar_01_Beginning_and_The_End.pdf' },
   { id:'ik-9', t:'الباعث الحثيث شرح اختصار علوم الحديث', a:'ابن كثير', c:'الحديث وشروحه', s:5420796,
-    u:'https://d1.islamhouse.com/data/ar/ih_books/single2/ar_baath_hathith.pdf' }
+    u:'https://d1.islamhouse.com/data/ar/ih_books/single2/ar_baath_hathith.pdf' },
+  /* v20.30: الكتابان اللي بيسندوا سلسلتي علاء حامد — من إسلام هاوس، والملفان اتأكد إنهم PDF حقيقي. */
+  { id:'nw-1', t:'الأربعين النووية', a:'أبو زكريا النووي', c:'الحديث وشروحه', s:351334,
+    u:'https://d1.islamhouse.com/data/ar/ih_books/parts/Forty_Nawawi_Hadith/ar_Forty_Nawawi_Hadith_alQasim.pdf' },
+  { id:'dw-1', t:'الداء والدواء', a:'ابن القيم', c:'الرقائق والمواعظ', s:11517871,
+    u:'https://d1.islamhouse.com/data/ar/ih_books/single4/ar-aldaa-waldawa.pdf' }
 ];

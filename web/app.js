@@ -43,12 +43,53 @@
   function lzIdle(fn) { var go = function () { if (document.querySelector('.lock-screen')) return setTimeout(go, 700); try { fn(); } catch (e) {} }; setTimeout(go, 900); }
   /* v19: الملفات التقيلة (غزوات/أربعون/مكتبة) تتحمّل بعد أول رسم بدل ما توقف الفتح */
   var LZFAIL = {};
+  /* v20.29: الشاشات اللي بتقرأ ملف بيانات لازم تقول «بتحمّل» أو «تعذّر التحميل» + زرار إعادة،
+     مش تفضل على سبينر للأبد ولا تورّي صفر كتب كأن المكتبة فاضية. */
+  var LZREADY = {
+    books: function () { return !!(window.BOOKS && window.BOOKS.length); },
+    ghaz: function () { return !!(window.GHAZ && window.GHAZ.length); },
+    naw: function () { return !!(window.NAWAWI && window.NAWAWI.length); }
+  };
+  var LZSRC = { books: 'books.js', ghaz: 'data/ghazawat.js', naw: 'data/nawawi40.js' };
+  var LZNAME = { books: 'المكتبة', ghaz: 'المغازي', naw: 'الأربعين النووية' };
+  function lzStatus(which) {
+    if (LZREADY[which] && LZREADY[which]()) return 'ok';
+    if (LZFAIL[which] || S['_lzSlow_' + which]) return 'fail';
+    return 'wait';
+  }
+  function lzArm(which) {
+    if (S['_lzT_' + which]) return;
+    S['_lzT_' + which] = 1;
+    setTimeout(function () {
+      S['_lzT_' + which] = 0;
+      if (lzStatus(which) === 'wait') { S['_lzSlow_' + which] = 1; render(); }
+    }, 8000);
+  }
+  function lzCardBody(which) {
+    var st = lzStatus(which), nm = LZNAME[which] || '';
+    if (st === 'wait') lzArm(which);
+    return '<div class="card"><div class="card-head"><h2>' + nm + '</h2></div>' +
+      (st === 'fail'
+        ? '<div class="muted">تعذّر تحميل ' + nm + '. المحتوى موجود جوه التطبيق، والمشكلة في قراءته هذه المرة.</div>' +
+          '<button class="btn btn-primary" style="margin-top:12px" onclick="App.lzRetry(\'' + which + '\')">أعد المحاولة</button>'
+        : '<div class="muted">جارٍ التحميل…</div>') +
+      '</div>';
+  }
+  function lzCard(which) { return '<div class="screen">' + lzCardBody(which) + '</div>'; }
+  function lzRetry(which) {
+    var src = LZSRC[which]; if (!src) return;
+    LZFAIL[which] = 0; S['_lzSlow_' + which] = 0; S['_lzT_' + which] = 0;
+    try { var old = document.querySelectorAll('script[src*="' + src + '"]'); for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]); } catch (e) {}
+    lazyData(src, which);
+    render();
+  }
   function lazyData(src, which) {
     var el = document.createElement('script');
     el.src = src; el.async = true;
     el.onerror = function () {
       LZFAIL[which] = 1;
-      try { if (which === 'mw' && S.screen === 'mawsuah') render(); } catch (e) {}
+      /* v20.29: أول ما الملف يفشل، الشاشة تعرض «تعذّر التحميل» فورًا بدل ما تستنى المهلة */
+      try { render(); } catch (e) {}
     };
     el.onload = function () {
       if (which === 'ghaz') GHAZ = window.GHAZ || GHAZ;
@@ -1639,7 +1680,7 @@
         '<div class="muted" style="margin:6px 4px 0" id="selab">المحطة: —</div></div>' +
         '<div class="card"><div id="selist">' + tl2 + '</div></div>';
     } else if (tab === 3) {
-      h += ghazHTML();
+      h += (lzStatus('ghaz') === 'ok' ? ghazHTML() : lzCardBody('ghaz'));
     } else if (tab === 5) {
       var W = window.WUDU || [], SA = window.SALAT || [];
       function steps(arr, title) {
@@ -3194,6 +3235,7 @@
 
   /* ================= v10: Nawawi 40 & 99 names ================= */
   function renderNawawi() {
+    if (lzStatus('naw') !== 'ok') { $('#main').innerHTML = lzCard('naw'); return; }
     var cards = '';
     for (var i = 0; i < NAWAWI.length; i++) {
       var x = NAWAWI[i];
@@ -6767,6 +6809,7 @@
     return h;
   };
   renderBooks = function () {
+    if (lzStatus('books') !== 'ok') { $('#main').innerHTML = lzCard('books'); return; }
     var cats = bkCats(), cnt = bkCounts(), total = 0, h = '', kk;
     for (kk in cnt) if (cnt.hasOwnProperty(kk)) total += cnt[kk];  /* نفس الرقم اللي بيتقسم على الأقسام */
     h += '<div class="screen"><div class="card bk-head"><div class="card-head"><h2>المكتبة</h2><span class="chip-count">' + ar(total) + ' كتاب</span></div>' +
@@ -9839,6 +9882,7 @@
     remGo: function () { var o = RMO; remClose(); if (o && o.go) go(o.go); },
     remNext: function () { remOpen(true); },
     remNever: function () { store('remOff', '1'); remClose(); toast('التذكير اتوقف خالص'); render(); },
+    lzRetry: lzRetry,
     remOff: function () {
       var off = load('remOff', '0') === '1';
       store('remOff', off ? '0' : '1');
