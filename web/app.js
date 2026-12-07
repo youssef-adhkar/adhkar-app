@@ -2116,14 +2116,9 @@
   }
   /* ===== بطاقة الموسم على الرئيسية: الجمعة ورمضان ===== */
   function seasonSkin() { try { return document.documentElement.getAttribute('data-skin') || ''; } catch (e) { return ''; } }
-  function seasonPref() { return load('seasonPref', 'auto'); }
-  function setSeasonPref(v) { store('seasonPref', v); applyTheme(); render(); }
   /* الموسم بيتقرر من تاريخ الجهاز ومن نفس التاريخ الهجري اللي في الهيدر (hijriParts بيقرا من hijri)،
      مش من حساب تاني. تلقائي = الجمعة لحد المغرب، ورمضان طول الشهر (وأول شوّال بيرجّعه لوحده). */
   function seasonNow() {
-    var p = seasonPref();
-    if (p === 'off') return '';
-    if (p === 'friday' || p === 'ramadan') return p;          /* تقفيل يدوي للمعاينة */
     var hp = {};
     try { hp = hijriParts(); } catch (e) {}
     if (hp && hp.month === 'رمضان') return 'ramadan';
@@ -2474,17 +2469,8 @@
       '<button class="' + (tp === 'night' ? 'on' : '') + '" onclick="App.setTheme(\'night\')">ليل</button>' +
       '<button class="' + (tp === 'amoled' ? 'on' : '') + '" onclick="App.setTheme(\'amoled\')">أسود</button>' +
       '<span class="ind"></span></div>';
-    var sp = seasonPref();
-    var segS = '<div class="seg" style="margin:0 0 4px">' +
-      '<button class="' + (sp === 'auto' ? 'on' : '') + '" onclick="App.setSeasonPref(\'auto\')">تلقائي</button>' +
-      '<button class="' + (sp === 'friday' ? 'on' : '') + '" onclick="App.setSeasonPref(\'friday\')">الجمعة</button>' +
-      '<button class="' + (sp === 'ramadan' ? 'on' : '') + '" onclick="App.setSeasonPref(\'ramadan\')">رمضان</button>' +
-      '<button class="' + (sp === 'off' ? 'on' : '') + '" onclick="App.setSeasonPref(\'off\')">مقفول</button>' +
-      '<span class="ind"></span></div>';
-
     var h = '<div class="card"><div class="card-head"><h2>المظهر</h2></div>' + seg +
-      '<div class="muted" style="margin:12px 4px 6px">الموسم</div>' + segS +
-      '<div class="muted" style="margin:0 4px 2px">تلقائي: الجمعة يوم الجمعة لحد المغرب، ورمضان طول الشهر. تقدر تختار موسم بالاسم تشوفه في أي يوم.</div>' +
+      '<div class="muted" style="margin:0 4px 2px">الموسم بيتغيّر لوحده: الجمعة يوم الجمعة لحد المغرب، ورمضان طول الشهر.</div>' +
       '<div class="set-row" style="margin-top:12px"><div><div class="t">تباين عالٍ</div><div class="d">نصوص أوضح وحدود أقوى</div></div>' +
       '<button class="sw' + (hc ? ' on' : '') + '" onclick="App.toggleHC()"></button></div>' +
       '<div class="muted" style="margin-top:10px">يبدّل الوضع التلقائي بين النهار والليل بحسب الصلاة: نهاري من قبل الفجر بنصف ساعة حتى المغرب، وليلي بعد ذلك.</div></div>';
@@ -8261,7 +8247,7 @@
     openSurah: openSurah, openPage: openPage, jumpPage: jumpPage, amin: amin,
     sunTab: setSunTab, sunCat: setSunCat, moreHadith: moreHadith, search: search,
     moreWird: moreWird, setWird: setWird, setMem: setMem, qsearch: qsearch, toggleTafsir: toggleTafsir,
-    setTheme: setTheme, setSeasonPref: setSeasonPref, seasonTog: seasonTog, themeNow: resolveTheme, openHadithFull: openHadithFull, closeHadithFull: closeHadithFull, testNotify: testNotify, openNotifySettings: openNotifySettings, openBattery: openBattery,
+    setTheme: setTheme, seasonTog: seasonTog, themeNow: resolveTheme, openHadithFull: openHadithFull, closeHadithFull: closeHadithFull, testNotify: testNotify, openNotifySettings: openNotifySettings, openBattery: openBattery,
     openLoc: openLoc, closeLoc: closeLoc, setCity: setCity, useDevice: useDevice, locFilter: locFilter,
     back: back, openAt: openAt, moreQ: moreQ, shareAyah: shareAyah, shareAyahImage: shareAyahImage, previewAyahImage: previewAyahImage, saveNote: saveNote,
     testMode: testMode, sahabi: sahabi, toggleHC: toggleHC, backupFile: backupFile, restoreFile: restoreFile, restoreFromText: restoreFromText,

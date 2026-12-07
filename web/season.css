@@ -225,3 +225,14 @@ html[data-skin="ramadan"] .nav button.on{box-shadow:inset 0 0 0 1px rgba(233,203
 html[data-skin="ramadan"] .nav::before{z-index:0; opacity:.5; height:8px; background-size:32px 8px}
 html[data-skin="ramadan"] .nav button{position:relative; z-index:1}
 html[data-skin="ramadan"] .nav button.on{box-shadow:none!important; border-color:rgba(233,203,123,.9)!important}
+
+
+/* ---- أنيميشن بداية رمضان: على عناصر موجودة أصلاً، من غير طبقة جديدة ---- */
+@keyframes skGlow{0%{opacity:0;transform:translateY(-8px) scale(.92)}70%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes skMark{0%{transform:scale(.72) rotate(-14deg);opacity:.25}72%{transform:scale(1.07) rotate(0deg);opacity:1}100%{transform:none;opacity:1}}
+html[data-skin="ramadan"] .brand .mark{animation:skMark 720ms cubic-bezier(.2,.8,.2,1) 1 both; transform-origin:50% 50%}
+html[data-skin="ramadan"] .topbar::before{animation:skGlow 820ms ease-out 1 both}
+@media (prefers-reduced-motion: reduce){
+  html[data-skin="ramadan"] .brand .mark,
+  html[data-skin="ramadan"] .topbar::before{animation:none!important}
+}

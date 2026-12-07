@@ -100,7 +100,6 @@ function findHijri(monthName, year, from) {
       });
     })()`));
   }
-  async function pref(v) { await ev(`(function(){try{App.setSeasonPref('${v}')}catch(e){}return 1})()`); await sleep(250); }
 
   /* pick real dates */
   const thu = (() => { let d = new Date(2026, 11, 10); while (d.getDay() !== 4) d = new Date(d.getTime() + 86400000); return d; })();
@@ -114,12 +113,9 @@ function findHijri(monthName, year, from) {
   cases.push(['Friday 21:00 (after maghrib) -> no season', await at(fri, 21), '']);
   cases.push(['Ramadan day 12:00 -> ramadan', await at(ram, 12), 'ramadan']);
   cases.push(['1 Shawwal 12:00 -> no season', await at(shaw, 12), '']);
-  await pref('friday');
-  cases.push(['Thursday + pref friday -> friday', await at(thu, 10), 'friday']);
-  await pref('off');
-  cases.push(['Friday + pref off -> no season', await at(fri, 10), '']);
-  await pref('auto');
-  cases.push(['back to auto on Friday -> friday', await at(fri, 10), 'friday']);
+  /* no season control anywhere: the setting is gone, not hidden */
+  const noCtrl = await ev("(function(){return (typeof App.setSeasonPref==='undefined') && document.body.innerHTML.indexOf('مقفول')<0})()");
+  cases.push(['settings has no season control', {skin: noCtrl ? '' : 'x', card: false}, '']);
 
   const fails = [];
   for (const [name, got, want] of cases) {
@@ -134,6 +130,6 @@ function findHijri(monthName, year, from) {
 
   ws.close(); chrome.kill('SIGKILL'); srv.close();
   if (fails.length) { console.error('FAIL'); fails.forEach(f => console.error('  - ' + f)); process.exit(1); }
-  console.log('PASS  ' + cases.length + ' cases: Thursday quiet, Friday on, Friday night off, Ramadan on, 1 Shawwal off, pref forces on and off');
+  console.log('PASS  ' + cases.length + ' cases: Thursday quiet, Friday on, Friday night off, Ramadan on, 1 Shawwal off, no season control in settings');
   process.exit(0);
 })().catch(e => { console.error('FAIL ' + (e && e.message)); process.exit(1); });
