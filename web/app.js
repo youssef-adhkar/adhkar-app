@@ -8869,14 +8869,15 @@
     for (i = 0; i < n; i++) out[i] = bin.charCodeAt(i);
     return out;
   }
-  function mwbReadBytes(name) {
+  /* الطبقة الأصلية بتفك الضغط وترجّع JSON كنص، فالصفحة ما بتلمسش الملف نفسه */
+  function mwbReadJson(name) {
     var n = native();
     if (!n || !n.mwRead) return Promise.reject(new Error('القراءة مش متاحة في النسخة دي'));
     return new Promise(function (res, rej) {
       var v;
       try { v = n.mwRead(name); } catch (e) { rej(e); return; }
-      if (!v) { rej(new Error('الملف مش موجود على الجهاز')); return; }
-      res(typeof v === 'string' ? mwbB64(v) : new Uint8Array(v));
+      if (!v || typeof v !== 'string' || v.length < 2) { rej(new Error('الملف مش موجود على الجهاز')); return; }
+      res(v);
     });
   }
   function mwbDlOne(p) {
@@ -8907,9 +8908,12 @@
     for (k = 0; k < i; k++) base += MWB.PARTS[k].b;
     /* الباب اللي بيفشل بيتجرّب تاني مرة واحدة، وبعدها بيتسجّل وبنكمّل الباقي */
     var attempt = function (left) {
-      return mwbDlOne(p).then(function () { return mwbReadBytes(p.n); }).then(function (bytes) {
-        if (!bytes || bytes.length !== p.b) throw new Error('الحجم (' + (bytes ? bytes.length : 0) + ') مش زي المتوقع (' + p.b + ')');
-        return mwbVerify(new Blob([bytes]), p).then(function () { return mwbPut('tmp:' + p.n, new Blob([bytes])); });
+      return mwbDlOne(p).then(function () { return mwbReadJson(p.n); }).then(function (txt) {
+        var arr;
+        try { arr = JSON.parse(txt); } catch (e) { throw new Error('الملف تالف'); }
+        if (!arr || !arr.length) throw new Error('الباب فاضي');
+        if (arr.length !== p.c) throw new Error('عدد المداخل (' + arr.length + ') مش زي المتوقع (' + p.c + ')');
+        return mwbPut('tmp:' + p.n, new Blob([txt]));
       }).catch(function (e) {
         if (left > 0) return attempt(left - 1);
         fails[p.n] = String((e && e.message) || e);
@@ -8947,7 +8951,7 @@
     if (!p) return Promise.reject(new Error('الباب مش معروف'));
     return mwbGet(p.n).then(function (b) {
       if (!b) throw new Error('الباب مش محفوظ');
-      return mwbGunzip(b);
+      return b.text().then(function (t) { return t.charAt(0) === '[' ? t : mwbGunzip(b); });
     }).then(function (txt) {
       var arr = JSON.parse(txt), j;
       for (j = 0; j < arr.length; j++) if (String(arr[j].i) === String(id)) return arr[j];
