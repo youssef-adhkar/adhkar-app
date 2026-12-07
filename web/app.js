@@ -590,6 +590,10 @@
   }
 
   function render() {
+    /* v20.27: the ayah sheet (#asheet) is created once inside #viewer and only ever
+       hidden by class, so it survived navigation, kept occupying layout and left a
+       void under the adhkar card. Tear it down on every render that is not the mushaf. */
+    try { if (S.screen !== 'mushaf') { var _sh = document.getElementById('asheet'); if (_sh && _sh.parentNode) _sh.parentNode.removeChild(_sh); if (S.sel) S.sel = null; } } catch (e0) {}
     renderNav();
     applyTheme();
     if (S.screen === 'home') renderHome();
@@ -2888,7 +2892,8 @@
       var lc = $('#locs');
       if (lc && lc.classList.contains('on')) { lc.classList.remove('on'); return true; }
       var v = $('#viewer');
-      if (v && v.classList.contains('on')) { v.classList.remove('on'); S.viewer = null; render(); return true; }
+      if (v && v.classList.contains('on')) { (function () { var _e = document.getElementById('asheet'); if (_e && _e.parentNode) _e.parentNode.removeChild(_e); if (S.sel) S.sel = null; })(); v.classList.remove('on'); S.viewer = null; render(); return true; }
+      if (document.getElementById('asheet')) { (function () { var _e = document.getElementById('asheet'); if (_e && _e.parentNode) _e.parentNode.removeChild(_e); if (S.sel) S.sel = null; })(); return true; }
       if (S.screen !== 'home') { S.screen = 'home'; render(); return true; }
       if (_navStack.length) { S.screen = _navStack.pop(); render(); return true; }
     } catch (e) {}
@@ -2896,6 +2901,16 @@
   }
 
   function go(s) {
+    /* v26: شيت الآية عايش جوه #viewer ومحدش كان بيشيله، فكان بيفضل ظاهر بعد التنقل.
+       أي خروج من المصحف بيقفل الشيت وبيشيله من الشجرة. */
+    if (s !== 'mushaf') {
+      (function () {
+        var _e = document.getElementById('asheet');
+        if (_e) { _e.classList.remove('on', 'dragging', 'half', 'full'); if (_e.parentNode) _e.parentNode.removeChild(_e); }
+        var _v2 = document.getElementById('viewer'); if (_v2) _v2.classList.remove('shon');
+        if (S.sel) { S.sel = null; }
+      })();
+    }
     try { document.body.classList.add('enter'); setTimeout(function () { document.body.classList.remove('enter'); }, 700); } catch (e) {}
     if (s === 'mushaf' && S.screen !== 'mushaf') {
       S.screen = 'mushaf';
@@ -4191,6 +4206,14 @@
     var e = document.getElementById('asheet');
     if (!e) { e = document.createElement('div'); e.id = 'asheet'; e.className = 'asheet'; var v = $('#viewer'); (v || document.body).appendChild(e); }
     return e;
+  }
+  function shTeardown() {
+    try {
+      var e = document.getElementById('asheet');
+      if (e) { e.classList.remove('on', 'dragging', 'half', 'full'); if (e.parentNode) e.parentNode.removeChild(e); }
+      var vv = document.getElementById('viewer'); if (vv) vv.classList.remove('shon');
+      if (S.sel) { S.sel = null; try { repaintPage(true); } catch (e2) {} }
+    } catch (e3) {}
   }
   function shClose(quiet) {
     var e = document.getElementById('asheet');
@@ -8841,6 +8864,8 @@
   };
 
   for (var _k26 in V26API) window.App[_k26] = V26API[_k26];
+  /* فتح شيت الآية بالكود (لاختبار التدمير وللروابط المباشرة) */
+  window.App.selectAyah = function (p, a, i, whole) { try { selectAt(p, a, (i == null ? -1 : i), !!whole); return 1; } catch (e) { return 0; } };
   for (var _k15 in V15API) window.App[_k15] = V15API[_k15];
   for (var _k16 in V16API) window.App[_k16] = V16API[_k16];
   for (var _k16b in V16B) window.App[_k16b] = V16B[_k16b];
