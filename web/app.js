@@ -308,15 +308,6 @@
     var v = parseInt(load('wirdCursor', ''), 10);
     return (isFinite(v) && v >= 0 && v < WIRD_TOTAL) ? v : -1;
   }
-  function wirdHadHistory() {
-    try {
-      for (var i = 0; i < localStorage.length; i++) {
-        var k = localStorage.key(i) || '';
-        if (k.indexOf('wird') === 0 || k.indexOf('kh') === 0) return 1;
-      }
-    } catch (e) {}
-    return 0;
-  }
   function wirdDayCount(day) {
     var a = loadJSON('wird_' + day, []);
     return Array.isArray(a) ? a.length : 0;
@@ -325,16 +316,46 @@
     var mv = load('wirdMoved', '');
     if (mv === '1') return 'الورد اتقدّم لأن ورد اليوم اللي فات خلص.';
     if (mv === '0') return 'الورد واقف مكانه لأن ورد اليوم اللي فات ما خلصش.';
+    if (mv === 'reset') return 'الورد بدأ من أول صفحة مرة واحدة، وكل ما اخترته بقي كما هو.';
     return 'لسه مفيش تقديم — الموضع بيتقدّم أول ما تخلص ورد اليوم.';
+  }
+  /* v20.45: مرة واحدة على كل جهاز — موضع الورد يرجع كأنه تركيب جديد.
+     بيتغيّر موضع الورد وتتبّع أيامه فقط؛ الإعدادات والقارئ والأذكار والصلاة
+     وعدّاد القراءة كلها ما بتتمسش. */
+  function wirdMigrateOnce() {
+    if (load('wirdMig45', '') === '1') return;
+    var hadBefore = wirdCursor() >= 0;
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i) || '';
+        if (/^wird_\d{4}-\d{2}-\d{2}$/.test(k)) { hadBefore = 1; break; }
+      }
+    } catch (e) {}
+    var kill = [];
+    try {
+      for (var i2 = 0; i2 < localStorage.length; i2++) {
+        var k2 = localStorage.key(i2) || '';
+        if (/^wird_\d{4}-\d{2}-\d{2}$/.test(k2)) kill.push(k2);
+      }
+    } catch (e3) {}
+    store('wirdCursor', '0');
+    store('wirdSeed', 'fresh');
+    store('wirdEvalDay', dayKey());
+    store('wirdEvalDone', '0');
+    store('wirdEvalN', '0');
+    /* صفحات الأيام المتعلّمة مقروءة تتمسح كمان، عشان الكارت ما يفضلش يقول
+       «٢/١٥» على صفحات مش في الورد الجديد. */
+    for (var j = 0; j < kill.length; j++) { try { localStorage.removeItem(kill[j]); } catch (e4) {} }
+    store('wirdMoved', hadBefore ? 'reset' : 'new');
+    store('wirdMig45', '1');
   }
   /* بيتنادى مرة واحدة في كل تشغيل، قبل أي حساب للورد */
   function wirdAdvance() {
+    wirdMigrateOnce();
     var today = dayKey(), cur = wirdCursor();
     if (cur < 0) {
-      /* اللي عنده ورد قديم بيكمّل من مكانه الحالي عشان موضعه ما ينطش،
-         والتركيب الجديد بيبدأ من أول المصحف. */
-      var seed = wirdHadHistory() ? ((((dayNo() - WIRD_EPOCH) * wirdPerDay()) % WIRD_TOTAL) + WIRD_TOTAL) % WIRD_TOTAL : 0;
-      store('wirdCursor', String(seed));
+      store('wirdCursor', '0');
+      store('wirdSeed', 'fresh');
       store('wirdEvalDay', today);
       store('wirdEvalDone', '0');
       store('wirdMoved', 'new');
@@ -6734,9 +6755,8 @@
     var url = '';
     try { url = cv.toDataURL('image/png'); } catch (e) {}
     if (!url) { toast('تعذّر تجهيز الصورة'); return; }
-    /* v20.45: كل مسار بيعلن فشله؛ مفيش نزول صامت من فيديو لصورة */
-    if (n && n.makeAyahVideo) { try { toast('نجهّز الفيديو…'); n.makeAyahVideo(url, 'ayah-' + SY.s + '-' + SY.a, SY.url); return; } catch (e) { toast('تعذّر تجهيز الفيديو'); return; } }
-    if (n && n.shareImage) { try { n.shareImage(url, 'ayah-' + SY.s + '-' + SY.a); return; } catch (e) { toast('تعذّرت المشاركة'); return; } }
+    if (n && n.makeAyahVideo) { try { toast('نجهّز الفيديو…'); n.makeAyahVideo(url, 'ayah-' + SY.s + '-' + SY.a, SY.url); return; } catch (e) {} }
+    if (n && n.shareImage) { try { n.shareImage(url, 'ayah-' + SY.s + '-' + SY.a); return; } catch (e) {} }
     toast('تعذّرت المشاركة');
   }
   /* ---- 3) صفحة الكتب ---- */
@@ -12226,10 +12246,8 @@ var VPR = {
         return;
       }
       if (lab) lab.textContent = 'خلص التحميل، افتح المثبّت وكمّل.';
-      /* v20.45: لو المثبّت رفض، الزر يقول كده بدل ما يفضل ساكت */
-      var openInst = function () { try { n.installUpdate(); } catch (e) { toast('تعذّر فتح المثبّت — نزّل التحديث تاني'); } };
-      if (go) { go.disabled = false; go.textContent = 'افتح المثبّت'; go.onclick = openInst; }
-      openInst();
+      if (go) { go.disabled = false; go.textContent = 'افتح المثبّت'; go.onclick = function () { try { n.installUpdate(); } catch (e) {} }; }
+      try { n.installUpdate(); } catch (e) {}
     } else if (r === -2) {
       if (lab) lab.textContent = 'الملف اللي نزّلناه مش مطابق لبصمة التحقق، فمش هيتثبّت. جرّب تنزّله تاني.';
       if (go) { go.disabled = false; go.textContent = 'حاول مرة أخرى'; go.onclick = function () { App.updRetry(); }; }
