@@ -1884,7 +1884,7 @@
     } else if (q) {
       /* v20.11: من الفهرس مباشرة، ومتجاهل التشكيل */
       var cats0 = sunCats(), cat0 = (S.sunCat >= 0 && S.sunCat < cats0.length) ? cats0[S.sunCat] : '';
-      var ids0 = SX.find('had', q, 3000), f = [];
+      var ids0 = SX.find('had', q, 240), f = [];
       for (var i0 = 0; i0 < ids0.length; i0++) {
         var x0 = HAD()[ids0[i0].d.i];
         if (!x0) continue;
@@ -1893,7 +1893,7 @@
       }
       list = f;
     }
-    var lim = Math.min(q ? 60 : (S.sunLimit || 20), list.length), cards = '';
+    var lim = Math.min(q ? (S.sunQlim || 20) : (S.sunLimit || 20), list.length), cards = '';
     for (var k = 0; k < lim; k++) {
       var x2 = list[k], g = x2.grade || '';
       var cls = g.indexOf('صحيح') === 0 ? 'ok' : 'good';
@@ -1913,20 +1913,20 @@
     var el = $('#hlist'); if (el) el.innerHTML = r.cards;
     var c = $('#hcount'); if (c) c.textContent = ar(r.total) + ' حديثًا صالحًا للبحث، المعروض ' + ar(r.lim);
     var m = $('#hmore');
-    if (m) m.innerHTML = (!S.sunQ && r.lim < r.total) ? '<button class="btn btn-ghost" style="margin-bottom:14px" onclick="App.moreHadith()">المزيد</button>' : '';
+    if (m) m.innerHTML = (r.lim < r.total) ? '<button class="btn btn-ghost" style="margin-bottom:14px" onclick="App.moreHadith()">المزيد</button>' : '';
   }
   /* v20.24: البحث مبقاش بيشتغل مع كل حرف — استنى لحد ما يبطّل كتابة، عشان الجهاز ما يعلّقش */
   var _sT = 0;
   function search(q) {
     if (q === S.sunQ) return;
-    S.sunQ = q;
+    S.sunQ = q; S.sunQlim = 20;
     clearTimeout(_sT);
     _sT = setTimeout(function () { try { paintHadith(); } catch (e) {} }, 180);
   }
 
   function setSunTab(t) { S.sunTab = t; render(); }
   function setSunCat(i) { S.sunCat = i; S.sunLimit = 20; render(); }
-  function moreHadith() { S.sunLimit = (S.sunLimit || 20) + 20; paintHadith(); }
+  function moreHadith() { if (S.sunQ) S.sunQlim = (S.sunQlim || 20) + 20; else S.sunLimit = (S.sunLimit || 20) + 20; paintHadith(); }
 
   function sahabi(i) {
     var SAH = window.SAHABA || [], b = SAH[i];
