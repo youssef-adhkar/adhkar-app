@@ -553,3 +553,8 @@ html[data-paper="dark"] #viewer .mtext .an{ border-color:rgba(214,178,94,.45) !i
 /* سويتش «مقفول» يبان مقفول مش معطّل */
 .sw{opacity:1}
 .sw:not(.on){border-color:rgba(233,203,123,.45)}
+/* اختيار واحد في الشريط: الزر بيحمل التحديد، والشريحة الذهبية المنزلقة القديمة اتشالت */
+#nav::after{ display:none !important }
+/* التحديد في الوضعين النهاري والليلي: إطار على الزر نفسه بدل الشريحة القديمة */
+html:not([data-skin="ramadan"]) .nav button.on{ box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--brand) 45%, transparent) }
+html[data-theme="night"]:not([data-skin="ramadan"]) .nav button.on{ box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--gold) 55%, transparent) }
